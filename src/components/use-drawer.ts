@@ -45,6 +45,15 @@ type DrawerChrome = {
   isDrawerModal: boolean;
   drawerRef: RefObject<HTMLElement | null>;
   menuButtonRef: RefObject<HTMLButtonElement | null>;
+  /** Everything the drawer element needs: its id, inert state and dialog semantics. */
+  drawerProps: {
+    id: string;
+    inert: boolean;
+    'aria-hidden': true | undefined;
+    role: 'dialog' | undefined;
+    'aria-modal': true | undefined;
+    'aria-labelledby': string | undefined;
+  };
 };
 
 /**
@@ -62,6 +71,15 @@ export function useDrawer(
   // the page behind it is inert instead.
   const isDrawerHidden = !isDesktop && !isSidebarOpen;
   const isDrawerModal = !isDesktop && isSidebarOpen;
+
+  const drawerProps = {
+    id: DRAWER_ID,
+    inert: isDrawerHidden,
+    'aria-hidden': isDrawerHidden ? (true as const) : undefined,
+    role: isDrawerModal ? ('dialog' as const) : undefined,
+    'aria-modal': isDrawerModal ? (true as const) : undefined,
+    'aria-labelledby': isDrawerModal ? DRAWER_TITLE_ID : undefined,
+  };
 
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
@@ -108,5 +126,5 @@ export function useDrawer(
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isDrawerModal, setIsSidebarOpen]);
 
-  return { isDesktop, isDrawerHidden, isDrawerModal, drawerRef, menuButtonRef };
+  return { isDesktop, isDrawerHidden, isDrawerModal, drawerRef, menuButtonRef, drawerProps };
 }

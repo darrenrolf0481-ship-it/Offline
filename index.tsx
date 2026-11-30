@@ -55,7 +55,7 @@ const HubShell = () => {
     setIsSettingsOpen,
     setIsSidebarOpen,
   } = useHubUi();
-  const { drawerRef, isDesktop, isDrawerHidden, isDrawerModal, menuButtonRef } = useDrawer(
+  const { drawerProps, drawerRef, isDesktop, isDrawerModal, menuButtonRef } = useDrawer(
     isSidebarOpen,
     setIsSidebarOpen
   );
@@ -126,11 +126,7 @@ const HubShell = () => {
                 opacity: isSidebarOpen ? 1 : 0,
               }
         }
-        inert={isDrawerHidden}
-        aria-hidden={isDrawerHidden || undefined}
-        role={isDrawerModal ? 'dialog' : undefined}
-        aria-modal={isDrawerModal || undefined}
-        aria-labelledby={isDrawerModal ? DRAWER_TITLE_ID : undefined}
+        {...drawerProps}
         className={`fixed lg:relative inset-y-0 left-0 z-50 flex flex-col p-6 bg-[#0f1219] border-r border-slate-800 transition-all lg:translate-x-0 lg:w-72 lg:opacity-100 ${isSidebarOpen ? 'w-72' : 'w-0 overflow-hidden lg:w-72'}`}
       >
         <div className="flex items-center justify-between mb-10 px-2 min-w-[240px]">
