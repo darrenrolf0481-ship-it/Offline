@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "lint": "tsc --noEmit && eslint .",
     "format": "prettier --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "vendor:hash": "node scripts/vendor-integrity.mjs",
+    "vendor:check": "node scripts/vendor-integrity.mjs --check"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
