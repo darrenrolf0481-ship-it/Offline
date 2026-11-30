@@ -11,7 +11,7 @@ import React, {
 import { Ollama } from 'ollama/browser';
 
 import type { DownloadProgress, LLMConfig } from '../../types';
-import { hubFetch } from '../../lib/hub';
+import { hubFetch, hubHeaders } from '../../lib/hub';
 import { readLocal, writeLocal } from '../../lib/storage';
 import { useStableActions } from './use-stable-actions';
 import { useTimers } from './use-timers';
@@ -58,7 +58,8 @@ function useLlmState() {
       host = window.location.origin + host;
     }
     if (!lastOllamaRef.current || lastOllamaRef.current.host !== host) {
-      lastOllamaRef.current = { host, client: new Ollama({ host }) };
+      // `/api/ollama` is token-gated like the rest of the hub API.
+      lastOllamaRef.current = { host, client: new Ollama({ host, headers: hubHeaders() }) };
     }
     return lastOllamaRef.current.client;
   }, [llmConfig.endpoint]);
