@@ -51,7 +51,7 @@ export interface Agent {
 export interface AgentRun {
   id: string;
   agentId: string;
-  status: 'deploying' | 'running' | 'completed' | 'failed';
+  status: 'deploying' | 'running' | 'completed' | 'error';
   currentStep: string;
   logs: { timestamp: number; message: string; type: 'info' | 'action' | 'success' | 'error' }[];
   result?: string;
