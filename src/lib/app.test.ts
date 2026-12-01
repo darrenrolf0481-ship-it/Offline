@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import fs from 'fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -134,5 +135,25 @@ describe('createHubApp', () => {
     const res = await post('/api/setup-mcp-github', { token: 'a'.repeat(20) }, { token: TOKEN });
 
     expect(res.status).toBe(503);
+  });
+
+  it('parses the agency agents once and serves later requests from cache', async () => {
+    const get = () =>
+      fetch(baseUrl + '/api/agency-agents', { headers: { 'X-Hub-Token': TOKEN } }).then((r) =>
+        r.json()
+      );
+
+    const first = await get();
+    expect(first.status).toBe('success');
+    expect(first.agents.length).toBeGreaterThan(0);
+
+    const readFile = vi.spyOn(fs, 'readFileSync');
+    try {
+      const second = await get();
+      expect(second).toEqual(first);
+      expect(readFile).not.toHaveBeenCalled();
+    } finally {
+      readFile.mockRestore();
+    }
   });
 });

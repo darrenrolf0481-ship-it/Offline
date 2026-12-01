@@ -151,8 +151,16 @@ export function createHubApp({
     }
   });
 
+  // The agency tree is vendored and hash-pinned, so it cannot change while the hub runs.
+  // Parse its ~137 markdown files once instead of on every request.
+  let agencyAgentsCache: unknown[] | null = null;
+
   app.get('/api/agency-agents', requireHubToken, (req, res) => {
     try {
+      if (agencyAgentsCache) {
+        return res.json({ status: 'success', agents: agencyAgentsCache });
+      }
+
       const repoPath = path.join(process.cwd(), AGENCY_AGENTS_DIR);
       if (!fs.existsSync(repoPath)) {
         return res.json({ status: 'error', message: 'Repository not found' });
@@ -187,6 +195,7 @@ export function createHubApp({
         });
       });
 
+      agencyAgentsCache = agents;
       res.json({ status: 'success', agents });
     } catch (err) {
       console.error(err);
