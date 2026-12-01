@@ -2,9 +2,16 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Download, X } from 'lucide-react';
 import { useAgents } from '../../state/agents-store';
+import { useModalDialog } from '../../components/use-modal-dialog';
+
+const TITLE_ID = 'agency-import-dialog-title';
 
 export default function AgencyImportModal() {
   const { availableAgencyAgents, importAgencyAgent, setIsAgencyImportModalOpen } = useAgents();
+  const { dialogProps, dialogRef } = useModalDialog({
+    onClose: () => setIsAgencyImportModalOpen(false),
+    titleId: TITLE_ID,
+  });
 
   return (
     <motion.div
@@ -15,6 +22,8 @@ export default function AgencyImportModal() {
     >
       <div className="absolute inset-0" onClick={() => setIsAgencyImportModalOpen(false)} />
       <motion.div
+        ref={dialogRef}
+        {...dialogProps}
         initial={{ scale: 0.95, opacity: 0, y: 20 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.95, opacity: 0, y: 20 }}
@@ -26,7 +35,9 @@ export default function AgencyImportModal() {
               <Download size={20} />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-200">Import Agency Agent</h3>
+              <h3 id={TITLE_ID} className="text-lg font-bold text-slate-200">
+                Import Agency Agent
+              </h3>
               <p className="text-xs text-slate-500">
                 Select pre-configured system agents from mapping
               </p>
@@ -34,9 +45,10 @@ export default function AgencyImportModal() {
           </div>
           <button
             onClick={() => setIsAgencyImportModalOpen(false)}
+            aria-label="Close agency import"
             className="text-slate-500 hover:text-rose-400 transition-colors"
           >
-            <X size={24} />
+            <X size={24} aria-hidden="true" />
           </button>
         </div>
         <div className="p-6 overflow-y-auto custom-scrollbar flex-1 bg-gradient-to-b from-slate-900/30 to-transparent">

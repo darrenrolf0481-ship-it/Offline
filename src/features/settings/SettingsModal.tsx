@@ -3,6 +3,9 @@ import { motion } from 'framer-motion';
 import { AlertCircle, Download, Github, RefreshCcw, Settings, X } from 'lucide-react';
 import { useLlm } from '../../state/llm-store';
 import { useHubUi } from '../../state/ui-store';
+import { useModalDialog } from '../../components/use-modal-dialog';
+
+const TITLE_ID = 'settings-dialog-title';
 
 export default function SettingsModal() {
   const {
@@ -17,6 +20,10 @@ export default function SettingsModal() {
     setupGithubMcp,
   } = useLlm();
   const { setIsDownloadModalOpen, setIsSettingsOpen } = useHubUi();
+  const { dialogProps, dialogRef } = useModalDialog({
+    onClose: () => setIsSettingsOpen(false),
+    titleId: TITLE_ID,
+  });
 
   return (
     <motion.div
@@ -27,6 +34,8 @@ export default function SettingsModal() {
       onClick={() => setIsSettingsOpen(false)}
     >
       <motion.div
+        ref={dialogRef}
+        {...dialogProps}
         initial={{ scale: 0.95, opacity: 0, y: 20 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.95, opacity: 0, y: 20 }}
@@ -34,15 +43,16 @@ export default function SettingsModal() {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-5 lg:p-6 border-b border-slate-800 flex items-center justify-between shrink-0">
-          <h3 className="text-lg lg:text-xl font-bold flex items-center gap-2">
+          <h3 id={TITLE_ID} className="text-lg lg:text-xl font-bold flex items-center gap-2">
             <Settings className="text-blue-500" size={20} />
             System Configuration
           </h3>
           <button
             onClick={() => setIsSettingsOpen(false)}
+            aria-label="Close settings"
             className="p-2 hover:bg-slate-800 rounded-xl transition-colors"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 

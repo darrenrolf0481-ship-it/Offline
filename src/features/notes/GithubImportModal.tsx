@@ -2,6 +2,9 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { CheckCircle2, Download, Github, RefreshCcw, X } from 'lucide-react';
 import { useNotes } from '../../state/notes-store';
+import { useModalDialog } from '../../components/use-modal-dialog';
+
+const TITLE_ID = 'github-import-dialog-title';
 
 export default function GithubImportModal() {
   const {
@@ -11,6 +14,12 @@ export default function GithubImportModal() {
     setGithubConfig,
     setIsGithubModalOpen,
   } = useNotes();
+  // An import in flight must finish; Escape waits until the dialog is dismissable again.
+  const { dialogProps, dialogRef } = useModalDialog({
+    onClose: () => setIsGithubModalOpen(false),
+    titleId: TITLE_ID,
+    dismissable: !githubImportStatus.loading,
+  });
 
   return (
     <motion.div
@@ -21,6 +30,8 @@ export default function GithubImportModal() {
       onClick={() => !githubImportStatus.loading && setIsGithubModalOpen(false)}
     >
       <motion.div
+        ref={dialogRef}
+        {...dialogProps}
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
@@ -28,16 +39,17 @@ export default function GithubImportModal() {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-6 border-b border-slate-800 flex items-center justify-between">
-          <h3 className="text-xl font-bold flex items-center gap-2">
+          <h3 id={TITLE_ID} className="text-xl font-bold flex items-center gap-2">
             <Github className="text-white" size={24} />
             GitHub Import
           </h3>
           {!githubImportStatus.loading && (
             <button
               onClick={() => setIsGithubModalOpen(false)}
+              aria-label="Close GitHub import"
               className="p-2 hover:bg-slate-800 rounded-xl transition-colors"
             >
-              <X size={20} />
+              <X size={20} aria-hidden="true" />
             </button>
           )}
         </div>

@@ -41,6 +41,9 @@ The app's assistant is "Sentinel Core", a local-first intelligence coordinator u
   must not grow business logic again. Target: under ~500 lines.
 - `src/components/use-drawer.ts` owns the drawer breakpoint, the inert flags and the focus trap, so
   `index.tsx` stays a shell.
+- `src/components/use-modal-dialog.ts` gives every modal its dialog semantics, focus trap, Escape
+  handling and focus restore (stacking aware: only the topmost dialog handles the keyboard).
+  `src/components/use-live-announcer.ts` debounces text for the assistant's polite live region.
 - `src/state/<domain>-store.tsx` owns one domain's state, effects and actions and exposes them
   through its hook: `ui` (tab and modal state), `llm` (config, connection, model pulls), `notes`,
   `sentinel` (Φ, brain, memory), `chat`, `workspace` (projects, files, git, tasks), `agents`,

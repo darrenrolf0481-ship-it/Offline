@@ -4,10 +4,19 @@ import { AlertCircle, CheckCircle2, Download, Search, X } from 'lucide-react';
 import { POPULAR_MODELS } from '../../components/Shared';
 import { useLlm } from '../../state/llm-store';
 import { useHubUi } from '../../state/ui-store';
+import { useModalDialog } from '../../components/use-modal-dialog';
+
+const TITLE_ID = 'download-dialog-title';
 
 export default function DownloadModal() {
   const { models, pullError, pullModel, pullProgress, pullingModel } = useLlm();
   const { setIsDownloadModalOpen } = useHubUi();
+  // Escape and the backdrop both close the dialog, but not out from under a running pull.
+  const { dialogProps, dialogRef } = useModalDialog({
+    onClose: () => setIsDownloadModalOpen(false),
+    titleId: TITLE_ID,
+    dismissable: !pullingModel,
+  });
 
   return (
     <motion.div
@@ -18,6 +27,8 @@ export default function DownloadModal() {
       onClick={() => !pullingModel && setIsDownloadModalOpen(false)}
     >
       <motion.div
+        ref={dialogRef}
+        {...dialogProps}
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
@@ -25,16 +36,17 @@ export default function DownloadModal() {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-6 border-b border-slate-800 flex items-center justify-between">
-          <h3 className="text-xl font-bold flex items-center gap-2">
+          <h3 id={TITLE_ID} className="text-xl font-bold flex items-center gap-2">
             <Download className="text-blue-500" size={24} />
             Download Models
           </h3>
           {!pullingModel && (
             <button
               onClick={() => setIsDownloadModalOpen(false)}
+              aria-label="Close download dialog"
               className="p-2 hover:bg-slate-800 rounded-xl transition-colors"
             >
-              <X size={20} />
+              <X size={20} aria-hidden="true" />
             </button>
           )}
         </div>

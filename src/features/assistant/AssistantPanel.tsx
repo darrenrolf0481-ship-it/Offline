@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useChat } from '../../state/chat-store';
+import { useLiveAnnouncement } from '../../components/use-live-announcer';
 
 export default function AssistantPanel() {
   const {
@@ -31,8 +32,17 @@ export default function AssistantPanel() {
     toggleListening,
     userInput,
   } = useChat();
+  // Streamed replies and the "Error connecting to local engine" message both land as the
+  // newest assistant turn; the region announces each one once it stops changing.
+  const lastAssistantText = [...chatHistory]
+    .reverse()
+    .find((message) => message.role === 'assistant')?.text;
+  const announcement = useLiveAnnouncement(lastAssistantText ?? '');
   return (
     <div className="max-w-4xl mx-auto h-full flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </p>
       <div className="flex-1 overflow-y-auto space-y-6 px-2 mb-6 custom-scrollbar">
         {isViewingHistory ? (
           <div className="space-y-4">
