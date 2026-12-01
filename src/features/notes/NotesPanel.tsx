@@ -15,32 +15,31 @@ export default function NotesPanel() {
       >
         <div className="flex-1 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
           {notes.map((note) => (
-            <button
-              key={note.id}
-              onClick={() => {
-                setSelectedNoteId(note.id);
-                setIsMobileNotesEditorOpen(true);
-              }}
-              className={`w-full text-left p-4 rounded-2xl transition-all border group relative ${
-                selectedNoteId === note.id
-                  ? 'bg-blue-600/10 border-blue-500/50'
-                  : 'bg-slate-900/40 border-slate-800 hover:border-slate-700'
-              }`}
-            >
-              <h4 className="font-bold text-slate-200 truncate pr-6">{note.title || 'Untitled'}</h4>
-              <p className="text-xs text-slate-500 mt-1">
-                {new Date(note.updatedAt).toLocaleDateString()}
-              </p>
+            <div key={note.id} className="relative group">
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  deleteNote(note.id);
+                onClick={() => {
+                  setSelectedNoteId(note.id);
+                  setIsMobileNotesEditorOpen(true);
                 }}
-                className="absolute right-3 top-4 opacity-0 group-hover:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 p-1 text-slate-500 hover:text-red-400 transition-all"
+                className={`w-full text-left p-4 pr-12 rounded-2xl transition-all border ${
+                  selectedNoteId === note.id
+                    ? 'bg-blue-600/10 border-blue-500/50'
+                    : 'bg-slate-900/40 border-slate-800 hover:border-slate-700'
+                }`}
               >
-                <Trash2 size={14} />
+                <h4 className="font-bold text-slate-200 truncate">{note.title || 'Untitled'}</h4>
+                <p className="text-xs text-slate-500 mt-1">
+                  {new Date(note.updatedAt).toLocaleDateString()}
+                </p>
               </button>
-            </button>
+              <button
+                onClick={() => deleteNote(note.id)}
+                aria-label={`Delete ${note.title || 'untitled note'}`}
+                className="absolute right-3 top-4 p-1 rounded text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-all"
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </div>
           ))}
           {notes.length === 0 && (
             <div className="h-full flex flex-col items-center justify-center p-8 text-center opacity-30">
@@ -60,9 +59,10 @@ export default function NotesPanel() {
             <div className="flex items-center gap-4 mb-4 lg:hidden">
               <button
                 onClick={() => setIsMobileNotesEditorOpen(false)}
+                aria-label="Back to note list"
                 className="p-2 text-slate-400 hover:text-white bg-slate-800 rounded-xl"
               >
-                <ArrowLeft size={18} />
+                <ArrowLeft size={18} aria-hidden="true" />
               </button>
               <span className="font-bold text-sm text-slate-500 uppercase tracking-widest truncate">
                 {selectedNote.title || 'Untitled'}
@@ -73,12 +73,14 @@ export default function NotesPanel() {
               value={selectedNote.title}
               onChange={(e) => updateNote(selectedNote.id, { title: e.target.value })}
               placeholder="Entry Title..."
+              aria-label="Entry title"
               className="bg-transparent text-xl lg:text-2xl font-bold focus:outline-none mb-4 lg:mb-6 text-slate-100 border-b border-slate-800/50 pb-4"
             />
             <textarea
               value={selectedNote.content}
               onChange={(e) => updateNote(selectedNote.id, { content: e.target.value })}
               placeholder="Start recording local intelligence data..."
+              aria-label="Entry content"
               className="flex-1 bg-transparent resize-none focus:outline-none text-slate-400 leading-relaxed text-base lg:text-lg"
             />
             <div className="mt-4 pt-4 border-t border-slate-800/50 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2 text-[10px] text-slate-500 font-mono uppercase tracking-widest">

@@ -374,10 +374,16 @@ const HubShell = () => {
                 className="bg-slate-900 border border-slate-800 rounded-full py-1.5 pl-10 pr-4 text-sm focus:outline-none focus:border-blue-500 transition-all w-48 lg:w-64"
               />
             </div>
-            <button className="p-2 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded-full transition-all">
-              <Bell size={18} />
+            <button
+              aria-label="Notifications"
+              className="p-2 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded-full transition-all"
+            >
+              <Bell size={18} aria-hidden="true" />
             </button>
-            <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
+            <div
+              aria-hidden="true"
+              className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300"
+            >
               <User size={16} />
             </div>
           </div>
