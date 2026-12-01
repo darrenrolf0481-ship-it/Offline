@@ -10,3 +10,4 @@ my-SuperAGI/
 dist/
 coverage/
 artifacts/
+pnpm-lock.yaml
