@@ -41,7 +41,6 @@ function useSentinelState() {
   const { notes } = useNotes();
   const { models } = useLlm();
 
-  const [phiValue, setPhiValue] = useState(0);
   const [phiHistory, setPhiHistory] = useState<
     { time: string; value: number; upper: number; lower: number }[]
   >([]);
@@ -57,15 +56,16 @@ function useSentinelState() {
   const [avoidanceMap, setAvoidanceMap] = usePersistedState<AvoidanceNode[]>('hub_avoidance', []);
 
   // Sentinel Calculation: Phi = (sum W_i * X_i) + n*B +/- Delta_11.3
-  // Sampled through a ref so typing in a note does not restart the sampler every keystroke.
-  const phiSourceRef = useRef({ notes, models });
-  phiSourceRef.current = { notes, models };
+  // The current reading is derived, so it is never stale. Only the history is sampled
+  // on a timer, through a ref, so typing in a note does not restart the sampler.
+  const reading = useMemo(() => computePhi(notes, models.length), [notes, models.length]);
+  const phiValue = reading.value;
+  const readingRef = useRef(reading);
+  readingRef.current = reading;
 
   useEffect(() => {
-    const calculateSentinel = () => {
-      const reading = computePhi(phiSourceRef.current.notes, phiSourceRef.current.models.length);
-
-      setPhiValue(reading.value);
+    const sampleHistory = () => {
+      const { value, upper, lower } = readingRef.current;
       setPhiHistory((prev) => {
         const next = [
           ...prev,
@@ -75,17 +75,17 @@ function useSentinelState() {
               minute: '2-digit',
               second: '2-digit',
             }),
-            value: parseFloat(reading.value.toFixed(2)),
-            upper: parseFloat(reading.upper.toFixed(2)),
-            lower: parseFloat(reading.lower.toFixed(2)),
+            value: parseFloat(value.toFixed(2)),
+            upper: parseFloat(upper.toFixed(2)),
+            lower: parseFloat(lower.toFixed(2)),
           },
         ];
         return next.slice(-20); // Keep last 20 points
       });
     };
 
-    calculateSentinel();
-    const interval = setInterval(calculateSentinel, 5000);
+    sampleHistory();
+    const interval = setInterval(sampleHistory, 5000);
     return () => clearInterval(interval);
   }, []);
 

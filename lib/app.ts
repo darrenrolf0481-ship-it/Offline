@@ -13,6 +13,7 @@ import express from 'express';
 import matter from 'gray-matter';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 
+import { isAllowedHost } from './host-check';
 import { isToolExposed, parseToolParams, validateToolParams } from './tool-policy';
 
 /**
@@ -38,6 +39,8 @@ export interface HubAppOptions {
   allowedOrigins: string[];
   /** Loopback Ollama origin; `server.ts` validates that this never points elsewhere. */
   ollamaTarget: string;
+  /** Extra hostnames accepted in the Host header (localhost and IP literals always are). */
+  allowedHosts?: string[];
   tools: HubTool[];
   githubTools?: GithubToolSource;
 }
@@ -58,11 +61,22 @@ export function createHubApp({
   hubToken,
   allowedOrigins,
   ollamaTarget,
+  allowedHosts = [],
   tools,
   githubTools,
 }: HubAppOptions): express.Express {
   const app = express();
   app.disable('x-powered-by');
+
+  // First middleware, so it also covers the page that carries the token (served by
+  // server.ts after this app is built) and blocks DNS rebinding. See lib/host-check.ts.
+  app.use((req, res, next) => {
+    if (isAllowedHost(req.headers.host, allowedHosts)) return next();
+    res
+      .status(403)
+      .type('text/plain')
+      .send('Blocked request: this host is not allowed. Add it to ALLOWED_HOSTS to permit it.');
+  });
 
   const requireHubToken: express.RequestHandler = (req, res, next) => {
     if (!tokenMatches(req.get('x-hub-token') || '', hubToken)) {
@@ -151,8 +165,8 @@ export function createHubApp({
     }
   });
 
-  // The agency tree is vendored and hash-pinned, so it cannot change while the hub runs.
-  // Parse its ~137 markdown files once instead of on every request.
+  // Parse the ~137 vendored agency markdown files once per process instead of on every
+  // request. Edits to agency-agents-repo/ take effect after restarting the hub.
   let agencyAgentsCache: unknown[] | null = null;
 
   app.get('/api/agency-agents', requireHubToken, (req, res) => {

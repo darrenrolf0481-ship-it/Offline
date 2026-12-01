@@ -23,4 +23,17 @@ describe('computePhi', () => {
   it('never reports a negative lower bound', () => {
     expect(computePhi([], 0).lower).toBeGreaterThanOrEqual(0);
   });
+
+  it('matches a worked example with notes and models', () => {
+    const reading = computePhi([{ content: 'hello world' }, { content: 'a'.repeat(1000) }], 2);
+    // (0.011 + 1) + 2 * 0.5 weighted, plus 4 nodes * 1.25 bias
+    expect(reading.value).toBeCloseTo(7.011, 3);
+    expect(reading.upper).toBeCloseTo(7.011 + PHI_DELTA, 3);
+    expect(reading.lower).toBe(0);
+  });
+
+  it('treats a node without content as zero weight', () => {
+    const reading = computePhi([{} as { content: string }], 0);
+    expect(reading.value).toBeCloseTo(PHI_BIAS, 10);
+  });
 });

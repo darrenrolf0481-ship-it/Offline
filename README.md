@@ -65,16 +65,16 @@ The hub can execute local tools, so it is locked down by default:
 - **Schema validation.** Tool parameters are parsed as JSON and validated against each tool's own
   zod schema before the handler runs.
 
-| Variable                | Default                  | Purpose                                                         |
-| ----------------------- | ------------------------ | --------------------------------------------------------------- |
-| `PORT`                  | `3005`                   | Listening port                                                  |
-| `HUB_HOST`              | `127.0.0.1`              | Bind address                                                    |
-| `HUB_TOKEN`             | random per boot          | API token                                                       |
-| `HUB_ALLOWED_ORIGINS`   | loopback origins         | Comma-separated CORS allow-list                                 |
-| `ALLOWED_HOSTS`         | —                        | Comma-separated Vite `allowedHosts` (for proxied preview hosts) |
-| `HUB_ENABLE_EXEC_TOOLS` | off                      | `1` exposes code-execution tools                                |
-| `OLLAMA_HOST`           | `http://localhost:11434` | Upstream for `/api/ollama` (loopback only)                      |
-| `WORKSPACE_PATH`        | `process.cwd()`          | Root the filesystem tool is confined to                         |
+| Variable                | Default                  | Purpose                                                                                                     |
+| ----------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `PORT`                  | `3005`                   | Listening port                                                                                              |
+| `HUB_HOST`              | `127.0.0.1`              | Bind address                                                                                                |
+| `HUB_TOKEN`             | random per boot          | API token                                                                                                   |
+| `HUB_ALLOWED_ORIGINS`   | loopback origins         | Comma-separated CORS allow-list                                                                             |
+| `ALLOWED_HOSTS`         | —                        | Extra hostnames allowed in the Host header (localhost and IPs always are; `.example.com` allows subdomains) |
+| `HUB_ENABLE_EXEC_TOOLS` | off                      | `1` exposes code-execution tools                                                                            |
+| `OLLAMA_HOST`           | `http://localhost:11434` | Upstream for `/api/ollama` (loopback only)                                                                  |
+| `WORKSPACE_PATH`        | `process.cwd()`          | Root the filesystem tool is confined to                                                                     |
 
 ## Notes
 
