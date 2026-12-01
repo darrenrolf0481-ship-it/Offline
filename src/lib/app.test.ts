@@ -1,0 +1,138 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { createHubApp, type HubTool } from '../../lib/app';
+
+const TOKEN = 'test-hub-token';
+
+const tools: HubTool[] = [
+  { name: 'filesystem', handler: async (args) => ({ received: args }) },
+  { name: 'shell', handler: async () => ({ executed: true }) },
+];
+
+let server: Server;
+let baseUrl: string;
+
+beforeAll(async () => {
+  // Execution tools are opt-in, so the default environment has to refuse them.
+  vi.stubEnv('HUB_ENABLE_EXEC_TOOLS', '');
+
+  const app = createHubApp({
+    hubToken: TOKEN,
+    allowedOrigins: ['http://allowed.example'],
+    ollamaTarget: 'http://127.0.0.1:9',
+    tools,
+  });
+
+  server = await new Promise<Server>((resolve) => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  const { port } = server.address() as AddressInfo;
+  baseUrl = `http://127.0.0.1:${port}`;
+});
+
+afterAll(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  vi.unstubAllEnvs();
+});
+
+const post = (
+  path: string,
+  body: unknown,
+  { token, origin }: { token?: string; origin?: string } = {}
+) =>
+  fetch(baseUrl + path, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'X-Hub-Token': token } : {}),
+      ...(origin ? { Origin: origin } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+
+describe('createHubApp', () => {
+  it('answers the heartbeat without a token', async () => {
+    const res = await fetch(baseUrl + '/heartbeat');
+
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ status: 'alive', service: 'offline-hub' });
+  });
+
+  it('rejects dispatcher calls without a token', async () => {
+    const res = await post('/query_project', { tool_name: 'filesystem' });
+
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a wrong token', async () => {
+    const res = await post(
+      '/query_project',
+      { tool_name: 'filesystem' },
+      { token: 'not-the-token' }
+    );
+
+    expect(res.status).toBe(401);
+  });
+
+  it('refuses execution tools unless they are enabled', async () => {
+    const res = await post('/query_project', { tool_name: 'shell' }, { token: TOKEN });
+
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toMatchObject({
+      data: expect.stringContaining('HUB_ENABLE_EXEC_TOOLS'),
+    });
+  });
+
+  it('runs an exposed tool and returns its result', async () => {
+    const res = await post(
+      '/query_project',
+      { tool_name: 'filesystem', tool_params_json: { action: 'list', path: '.' } },
+      { token: TOKEN }
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { status: string; data: { received: unknown } };
+    expect(body.status).toBe('success');
+    expect(body.data.received).toEqual({ action: 'list', path: '.' });
+  });
+
+  it('rejects malformed params before dispatch', async () => {
+    const res = await post(
+      '/query_project',
+      { tool_name: 'filesystem', tool_params_json: '{"action":' },
+      { token: TOKEN }
+    );
+
+    expect(res.status).toBe(400);
+  });
+
+  it('returns 404 for an unknown tool', async () => {
+    const res = await post('/query_project', { tool_name: 'nope' }, { token: TOKEN });
+
+    expect(res.status).toBe(404);
+  });
+
+  it('token-gates the Ollama proxy', async () => {
+    const res = await post('/api/ollama/api/chat', { model: 'llama3' });
+
+    expect(res.status).toBe(401);
+  });
+
+  it('does not grant CORS access to an unlisted origin', async () => {
+    const res = await post(
+      '/query_project',
+      { tool_name: 'filesystem' },
+      { token: TOKEN, origin: 'https://evil.example' }
+    );
+
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('reports GitHub MCP as unavailable when no source is wired', async () => {
+    const res = await post('/api/setup-mcp-github', { token: 'a'.repeat(20) }, { token: TOKEN });
+
+    expect(res.status).toBe(503);
+  });
+});

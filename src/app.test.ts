@@ -8,10 +8,7 @@ describe('calculatePhiValue', () => {
   });
 
   it('correctly computes sentinel Phi value with notes and models', () => {
-    const notes = [
-      { content: 'hello world' },
-      { content: 'a'.repeat(1000) },
-    ];
+    const notes = [{ content: 'hello world' }, { content: 'a'.repeat(1000) }];
     const models = ['llama3', 'mistral'];
 
     const phi = calculatePhiValue(notes, models);
