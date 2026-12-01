@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
-import type { Server } from 'node:http';
+import http, { type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { createHubApp, type HubTool } from '../../lib/app';
@@ -23,6 +23,7 @@ beforeAll(async () => {
     hubToken: TOKEN,
     allowedOrigins: ['http://allowed.example'],
     ollamaTarget: 'http://127.0.0.1:9',
+    allowedHosts: ['phone.lan'],
     tools,
   });
 
@@ -155,5 +156,28 @@ describe('createHubApp', () => {
     } finally {
       readFile.mockRestore();
     }
+  });
+
+  describe('Host header check', () => {
+    // fetch() will not let a caller set Host, so use node:http directly.
+    const getWithHost = (path: string, host: string) =>
+      new Promise<number>((resolve, reject) => {
+        const req = http.get(baseUrl + path, { headers: { Host: host } }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        });
+        req.on('error', reject);
+      });
+
+    it('refuses a DNS-rebound hostname before any route runs', async () => {
+      expect(await getWithHost('/heartbeat', 'attacker.example:3005')).toBe(403);
+      expect(await getWithHost('/api/agency-agents', 'attacker.example')).toBe(403);
+    });
+
+    it('serves loopback, IP and configured hostnames', async () => {
+      expect(await getWithHost('/heartbeat', 'localhost:3005')).toBe(200);
+      expect(await getWithHost('/heartbeat', '192.168.1.20:3005')).toBe(200);
+      expect(await getWithHost('/heartbeat', 'phone.lan:3005')).toBe(200);
+    });
   });
 });

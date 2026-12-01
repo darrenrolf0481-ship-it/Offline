@@ -26,6 +26,9 @@ import { loadGithubMcpTools } from './mcp-github-adapter';
  *
  * Security model:
  *  - Binds to loopback unless HUB_HOST says otherwise.
+ *  - The Host header must be localhost, an IP literal or listed in ALLOWED_HOSTS, in
+ *    dev and production alike, so a DNS-rebound hostname cannot load the page and read
+ *    the token.
  *  - CORS only answers configured origins, so another website cannot drive the hub.
  *  - Every mutating route, and the Ollama proxy, requires the X-Hub-Token header; the
  *    token is generated at boot and injected into the served HTML (never into source
@@ -102,6 +105,7 @@ async function startServer() {
     hubToken: HUB_TOKEN,
     allowedOrigins: ALLOWED_ORIGINS,
     ollamaTarget: allowLoopbackOllamaTarget(),
+    allowedHosts: ALLOWED_HOSTS,
     tools: baseMcpTools,
     githubTools: githubToolSource,
   });
