@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 
 // Sentinel Phi Calculation helper for performance-optimized Phi index computation
 export const calculatePhiValue = (notes: { content: string }[], models: string[]): number => {
@@ -42,7 +42,8 @@ export const SidebarItem = ({
   </button>
 );
 
-export const StatCard = ({
+// Props are primitives, so memo lets the dashboard skip re-rendering static cards.
+export const StatCard = memo(function StatCard({
   icon: Icon,
   label,
   value,
@@ -52,25 +53,27 @@ export const StatCard = ({
   label: string;
   value: string;
   status: string;
-}) => (
-  <div className="bg-slate-900/50 border border-slate-800 p-5 rounded-2xl flex items-center gap-4 hover:border-slate-700 transition-colors">
-    <div className="p-3 bg-slate-800 rounded-lg text-blue-400">
-      <Icon size={24} />
-    </div>
-    <div>
-      <p className="text-slate-500 text-sm font-medium">{label}</p>
-      <div className="flex items-center gap-2">
-        <h3 className="text-xl font-bold text-slate-100">{value}</h3>
-        <span
-          className={`text-[10px] px-2 py-0.5 rounded-full uppercase font-bold ${
-            status === 'optimal'
-              ? 'bg-emerald-500/10 text-emerald-400'
-              : 'bg-amber-500/10 text-amber-400'
-          }`}
-        >
-          {status}
-        </span>
+}) {
+  return (
+    <div className="bg-slate-900/50 border border-slate-800 p-5 rounded-2xl flex items-center gap-4 hover:border-slate-700 transition-colors">
+      <div className="p-3 bg-slate-800 rounded-lg text-blue-400">
+        <Icon size={24} />
+      </div>
+      <div>
+        <p className="text-slate-500 text-sm font-medium">{label}</p>
+        <div className="flex items-center gap-2">
+          <h3 className="text-xl font-bold text-slate-100">{value}</h3>
+          <span
+            className={`text-[10px] px-2 py-0.5 rounded-full uppercase font-bold ${
+              status === 'optimal'
+                ? 'bg-emerald-500/10 text-emerald-400'
+                : 'bg-amber-500/10 text-amber-400'
+            }`}
+          >
+            {status}
+          </span>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+});
