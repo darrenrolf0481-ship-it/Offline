@@ -16,8 +16,14 @@ const MANIFEST = path.join(ROOT, 'VENDORED.md');
 const START = '<!-- vendor-integrity:start -->';
 const END = '<!-- vendor-integrity:end -->';
 
-/** Add a tree here once it is pinned in VENDORED.md. */
-const TREES = ['vibe-coding-repo', 'agency-agents-repo'];
+/** Every committed third-party tree; add one here when it is vendored. */
+const TREES = [
+  'vibe-coding-repo',
+  'agency-agents-repo',
+  'serena-repo',
+  'github-mcp-repo',
+  'my-SuperAGI',
+];
 
 const SKIP = new Set(['node_modules', '.git', '.DS_Store']);
 

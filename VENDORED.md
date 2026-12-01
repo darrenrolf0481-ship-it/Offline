@@ -11,33 +11,41 @@ the needed code into `lib/` with a test. Update this file whenever a tree is ref
 | Directory             | Role                                                                                                                                                     | Upstream                                                                                                                                               | Verified from                 |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
 | `vibe-coding-repo/`   | **Runtime dependency.** `server.ts` imports 12 tool modules from `src/tools/` and registers them with the `/query_project` dispatcher.                   | Not recorded. `package.json` says `mcp-vibe-coding-tools@1.0.0`; its README points at the placeholder `github.com/yourusername/mcp-vibe-coding-tools`. | `package.json`, `README.md`   |
-| `serena-repo/`        | Reference only — the Python MCP server whose routes `server.ts` stubs (`/heartbeat`, `/query_project` shape). Not executed.                              | `oraios/serena` (`pyproject.toml` → `serena-agent`)                                                                                                    | `pyproject.toml`, `README.md` |
+| `serena-repo/`        | Reference only — the Python MCP server whose routes `server.ts` stubs (`/heartbeat`, `/query_project` shape). Not executed.                              | `oraios/serena` (`pyproject.toml` → `serena-agent` 1.5.4.dev0)                                                                                         | `pyproject.toml`, `README.md` |
 | `github-mcp-repo/`    | Reference only — the Go MCP server that `mcp-github-adapter.ts` spawns as `npx -y @modelcontextprotocol/server-github`. The Go tree itself is not built. | `github/github-mcp-server`                                                                                                                             | `go.mod` module path          |
 | `agency-agents-repo/` | **Runtime data.** `GET /api/agency-agents` reads every `*.md` under `process.cwd()/agency-agents-repo` and parses its frontmatter.                       | `msitarzewski/agency-agents` per its README badge; the collection also references kimi-cli, qwen-code and agent-teams.                                 | `README.md`                   |
-| `my-SuperAGI/`        | Reference only — upstream agent-platform patterns. Nothing imports it.                                                                                   | `superagi` per `pyproject.toml`; repository URL not recorded                                                                                           | `pyproject.toml`              |
+| `my-SuperAGI/`        | Reference only — upstream agent-platform patterns. Nothing imports it.                                                                                   | `TransformerOptimus/SuperAGI` per README links; `pyproject.toml` → `superagi` 0.0.1                                                                    | `pyproject.toml`              |
 
 ## Integrity pins
 
-Both runtime trees are pinned by content hash, so changing a byte inside either one shows up in
-review and fails CI. `npm run vendor:hash` prints the current values; `npm run vendor:check` (part of
-the CI workflow) fails when a tree no longer matches its pin.
+Every committed third-party tree is pinned by content hash, so changing a byte inside any of them
+shows up in review and fails CI. `npm run vendor:hash` prints the current values;
+`npm run vendor:check` (part of the CI workflow) fails when a tree no longer matches its pin.
 
-| Tree                  | Upstream commit                        | Files | SHA-256                                                            |
+| Tree                  | Upstream revision                      | Files | SHA-256                                                            |
 | --------------------- | -------------------------------------- | ----- | ------------------------------------------------------------------ |
 | `vibe-coding-repo/`   | Not recoverable: the tree was vendored | 50    | `4aee919e785823f8ad941f6e0c43fd461306bad9dc5149f307505506639117e6` |
 | `agency-agents-repo/` | Not recoverable: the tree was vendored | 137   | `16722b6dfb741c9d7bf9a0010406a802f076fabd26e636268dfc5fc10654bffc` |
+| `serena-repo/`        | Not recoverable (1.5.4.dev0)           | 271   | `c7e1a39c82913a8eacb0694dd767ff0dde599def700c5ae54eedda90fb2d5c23` |
+| `github-mcp-repo/`    | Not recoverable (module path only)     | 137   | `afeb85405aa10ae5344f210dd6e1cc0d39f00ea48f9a6ad67d98967d02df4e6d` |
+| `my-SuperAGI/`        | Not recoverable (0.0.1)                | 131   | `e309d9a9b865f7b20854ce08ffd1b6a355b70d01e8f91bf36afe58dadb6bbe05` |
 
-`agency-agents-repo/` identifies its upstream as `msitarzewski/agency-agents` (README badge).
+`agency-agents-repo/` identifies its upstream as `msitarzewski/agency-agents` (README badge) and
+`my-SuperAGI/` as `TransformerOptimus/SuperAGI` (README links); `serena-repo/` carries
+`serena-agent` 1.5.4.dev0 and `github-mcp-repo/` the `github/github-mcp-server` module path.
 `vibe-coding-repo/` names only `mcp-vibe-coding-tools@1.0.0`, with a placeholder README URL and no
-repository field. Neither tree carries a `.git` directory, so the upstream commit cannot be asserted
-from what is committed here; the content hash is the authoritative pin. If the exact upstream
-revision is still known, record it in the table and confirm the hash against that checkout.
+repository field. None of the five trees carries a `.git` directory, so the upstream commit cannot
+be asserted from what is committed here; the content hash is the authoritative pin. If the exact
+upstream revision is still known, record it in the table and confirm the hash against that checkout.
 
 <!-- vendor-integrity:start -->
 
 ```
 vibe-coding-repo 4aee919e785823f8ad941f6e0c43fd461306bad9dc5149f307505506639117e6
 agency-agents-repo 16722b6dfb741c9d7bf9a0010406a802f076fabd26e636268dfc5fc10654bffc
+serena-repo c7e1a39c82913a8eacb0694dd767ff0dde599def700c5ae54eedda90fb2d5c23
+github-mcp-repo afeb85405aa10ae5344f210dd6e1cc0d39f00ea48f9a6ad67d98967d02df4e6d
+my-SuperAGI e309d9a9b865f7b20854ce08ffd1b6a355b70d01e8f91bf36afe58dadb6bbe05
 ```
 
 <!-- vendor-integrity:end -->
