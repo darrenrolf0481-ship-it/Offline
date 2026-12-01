@@ -1,10 +1,4 @@
-import React, {
-  createContext,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import React, { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import type { Agent, AgentRun } from '../../types';
 import { hubFetch } from '../../lib/hub';
@@ -230,10 +224,7 @@ function useAgentsState() {
       );
       grantReward(0.5);
     } catch (err) {
-      addLog(
-        `Bridge failed: ${err instanceof Error ? err.message : 'Unknown error'}`,
-        'error'
-      );
+      addLog(`Bridge failed: ${err instanceof Error ? err.message : 'Unknown error'}`, 'error');
       setAgentRuns((prev) => prev.map((r) => (r.id === runId ? { ...r, status: 'error' } : r)));
     }
   };

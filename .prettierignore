@@ -1,0 +1,12 @@
+# Vendored trees are third-party code pinned by hash in VENDORED.md; reformatting
+# them would break that pin and bury real changes in noise.
+vibe-coding-repo/
+agency-agents-repo/
+serena-repo/
+github-mcp-repo/
+my-SuperAGI/
+
+# Build output and local screenshots
+dist/
+coverage/
+artifacts/

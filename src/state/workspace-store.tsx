@@ -164,7 +164,13 @@ function useWorkspaceState() {
 
       const formatted = await prettier.format(file.content, {
         parser: parser,
-        plugins: [babelPlugin, estreePlugin, tsPlugin, cssPlugin, htmlPlugin] as unknown as import('prettier').Plugin[],
+        plugins: [
+          babelPlugin,
+          estreePlugin,
+          tsPlugin,
+          cssPlugin,
+          htmlPlugin,
+        ] as unknown as import('prettier').Plugin[],
         semi: true,
         singleQuote: true,
         printWidth: 100,

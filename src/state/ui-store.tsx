@@ -1,10 +1,4 @@
-import React, {
-  createContext,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import React, { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import { useStableActions } from './use-stable-actions';
 
@@ -48,7 +42,15 @@ function useHubUiState() {
       isDownloadModalOpen,
       ...actions,
     }),
-    [activeTab, isSettingsOpen, isSidebarOpen, isMobileNotesEditorOpen, isMobileWorkspaceEditorOpen, isDownloadModalOpen, actions]
+    [
+      activeTab,
+      isSettingsOpen,
+      isSidebarOpen,
+      isMobileNotesEditorOpen,
+      isMobileWorkspaceEditorOpen,
+      isDownloadModalOpen,
+      actions,
+    ]
   );
 }
 

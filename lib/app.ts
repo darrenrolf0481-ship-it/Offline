@@ -264,12 +264,10 @@ export function createHubApp({
 
       const validated = validateToolParams(toolToRun.inputSchema, parsedParams.value);
       if (!validated.ok) {
-        return res
-          .status(400)
-          .json({
-            status: 'error',
-            data: `Invalid parameters for '${tool_name}': ${validated.error}`,
-          });
+        return res.status(400).json({
+          status: 'error',
+          data: `Invalid parameters for '${tool_name}': ${validated.error}`,
+        });
       }
 
       const result = await toolToRun.handler(validated.value);
