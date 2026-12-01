@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]';
@@ -10,8 +10,15 @@ const FOCUSABLE_SELECTOR =
  */
 const openDialogs: HTMLElement[] = [];
 
+/** Called whenever the stack changes, so every open dialog can recompute whether it is covered. */
+const stackListeners = new Set<() => void>();
+
 function isTopmost(dialog: HTMLElement | null): boolean {
   return !!dialog && openDialogs[openDialogs.length - 1] === dialog;
+}
+
+function notifyStack() {
+  stackListeners.forEach((notify) => notify());
 }
 
 function getFocusable(container: HTMLElement | null): HTMLElement[] {
@@ -34,9 +41,11 @@ export type ModalDialogChrome = {
   /** Everything the dialog element needs; the ref is passed separately. */
   dialogProps: {
     role: 'dialog';
-    'aria-modal': true;
+    'aria-modal': true | undefined;
     'aria-labelledby': string;
     tabIndex: -1;
+    inert: boolean;
+    'aria-hidden': true | undefined;
   };
 };
 
@@ -52,6 +61,9 @@ export function useModalDialog({
 }: ModalDialogOptions): ModalDialogChrome {
   const dialogRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const coveredFocusRef = useRef<HTMLElement | null>(null);
+  const wasCoveredRef = useRef(false);
+  const [isCovered, setIsCovered] = useState(false);
   const onCloseRef = useRef(onClose);
   const dismissableRef = useRef(dismissable);
 
@@ -65,7 +77,23 @@ export function useModalDialog({
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const dialog = dialogRef.current;
-    if (dialog) openDialogs.push(dialog);
+    if (!dialog) return;
+
+    const syncCovered = () => {
+      const covered = !isTopmost(dialog);
+      // Capture the control that is about to be sealed off, before the dialog above
+      // moves focus into itself, so closing the top one can come back here.
+      if (covered) {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && dialog.contains(active)) {
+          coveredFocusRef.current = active;
+        }
+      }
+      setIsCovered(covered);
+    };
+    openDialogs.push(dialog);
+    stackListeners.add(syncCovered);
+    notifyStack();
     (getFocusable(dialog)[0] ?? dialog)?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -105,19 +133,37 @@ export function useModalDialog({
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      const index = dialog ? openDialogs.indexOf(dialog) : -1;
+      stackListeners.delete(syncCovered);
+      const index = openDialogs.indexOf(dialog);
       if (index !== -1) openDialogs.splice(index, 1);
+      notifyStack();
       restoreFocusRef.current?.focus();
     };
   }, []);
+
+  // A covered dialog is inert and hidden from assistive tech; when the dialog above it
+  // closes, focus goes back to the control that was focused inside it. That has to wait
+  // for the re-render that clears `inert`, which is why it lives in its own effect.
+  useEffect(() => {
+    const wasCovered = wasCoveredRef.current;
+    wasCoveredRef.current = isCovered;
+
+    if (!isCovered && wasCovered) {
+      coveredFocusRef.current?.focus();
+      coveredFocusRef.current = null;
+    }
+  }, [isCovered]);
 
   return {
     dialogRef,
     dialogProps: {
       role: 'dialog',
-      'aria-modal': true,
+      // Only the topmost dialog claims modality; a covered one is inert and hidden instead.
+      'aria-modal': isCovered ? undefined : true,
       'aria-labelledby': titleId,
       tabIndex: -1,
+      inert: isCovered,
+      'aria-hidden': isCovered ? true : undefined,
     },
   };
 }

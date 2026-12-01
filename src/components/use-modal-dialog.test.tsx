@@ -1,20 +1,47 @@
 // @vitest-environment jsdom
-import { act, useState, type ReactElement } from 'react';
+import { act, useState, type ReactElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useModalDialog } from './use-modal-dialog';
 
-const TITLE_ID = 'test-dialog-title';
+const TITLE_ID = 'system-configuration-title';
 
-function Dialog({ onClose, dismissable = true }: { onClose: () => void; dismissable?: boolean }) {
-  const { dialogProps, dialogRef } = useModalDialog({ onClose, titleId: TITLE_ID, dismissable });
+function Dialog({
+  onClose,
+  dismissable = true,
+  title = 'System Configuration',
+  children,
+}: {
+  onClose: () => void;
+  dismissable?: boolean;
+  title?: string;
+  children?: ReactNode;
+}) {
+  const titleId = title.toLowerCase().replace(/\s+/g, '-') + '-title';
+  const { dialogProps, dialogRef } = useModalDialog({ onClose, titleId, dismissable });
   return (
     <div ref={dialogRef} {...dialogProps}>
-      <h2 id={TITLE_ID}>System Configuration</h2>
+      <h2 id={titleId}>{title}</h2>
       <button>Close</button>
       <input aria-label="Endpoint" />
+      {children}
     </div>
+  );
+}
+
+/** Settings with a trigger that stacks the download dialog on top of it. */
+function Stack() {
+  const [isNestedOpen, setIsNestedOpen] = useState(false);
+  return (
+    <>
+      <Dialog title="System Configuration" onClose={vi.fn()}>
+        <button id="open-nested" onClick={() => setIsNestedOpen(true)}>
+          Open download
+        </button>
+      </Dialog>
+      {isNestedOpen && <Dialog title="Download Models" onClose={() => setIsNestedOpen(false)} />}
+    </>
   );
 }
 
@@ -130,6 +157,30 @@ describe('useModalDialog', () => {
     press('Escape');
 
     expect(onInnerClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides and disables the covered dialog while another is stacked on top', () => {
+    render(<Stack />);
+    const openNested = document.getElementById('open-nested') as HTMLButtonElement;
+    act(() => openNested.focus());
+    act(() => openNested.click());
+
+    const [covered, top] = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'));
+    expect(covered.hasAttribute('inert')).toBe(true);
+    expect(covered.getAttribute('aria-hidden')).toBe('true');
+    expect(covered.getAttribute('aria-modal')).toBeNull();
+    expect(top.hasAttribute('inert')).toBe(false);
+    expect(top.getAttribute('aria-modal')).toBe('true');
+    expect(top.contains(document.activeElement)).toBe(true);
+
+    press('Escape');
+
+    const remaining = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(document.querySelectorAll('[role="dialog"]').length).toBe(1);
+    expect(remaining.hasAttribute('inert')).toBe(false);
+    expect(remaining.getAttribute('aria-hidden')).toBeNull();
+    expect(remaining.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(openNested);
   });
 
   it('returns focus to the trigger when it closes', () => {
