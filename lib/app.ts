@@ -158,6 +158,8 @@ export function createHubApp({
         });
       }
 
+      // The previous account's client is closed by now; drop its tools too.
+      githubTools.set([]);
       return res.status(502).json({ status: 'error', message: 'Failed to load GitHub tools.' });
     } catch (err) {
       console.error(err);

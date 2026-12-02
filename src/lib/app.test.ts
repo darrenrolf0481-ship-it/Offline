@@ -148,6 +148,32 @@ describe('createHubApp', () => {
     expect(res.status).toBe(503);
   });
 
+  it('drops the previous account tools when a GitHub reconnect fails', async () => {
+    let registered: HubTool[] = [{ name: 'gh_old_account', handler: async () => ({}) }];
+    const app = createHubApp({
+      hubToken: TOKEN,
+      allowedOrigins: ['http://allowed.example'],
+      ollamaTarget: 'http://127.0.0.1:9',
+      tools,
+      githubTools: { load: async () => [], set: (t) => (registered = t), get: () => registered },
+    });
+    const ghServer = await new Promise<Server>((resolve) => {
+      const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+    });
+    try {
+      const { port } = ghServer.address() as AddressInfo;
+      const res = await fetch(`http://127.0.0.1:${port}/api/setup-mcp-github`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Hub-Token': TOKEN },
+        body: JSON.stringify({ token: 'b'.repeat(20) }),
+      });
+      expect(res.status).toBe(502);
+      expect(registered).toEqual([]);
+    } finally {
+      await new Promise<void>((resolve) => ghServer.close(() => resolve()));
+    }
+  });
+
   it('parses the agency agents once and serves later requests from cache', async () => {
     const get = () =>
       fetch(baseUrl + '/api/agency-agents', { headers: { 'X-Hub-Token': TOKEN } }).then((r) =>
