@@ -624,7 +624,7 @@ export default function WorkspacePanel() {
                         onClick={() => {
                           const content = files.find((f) => f.id === activeFileId)?.content || '';
                           setTerminalCode(content);
-                          runCode();
+                          runCode(content);
                         }}
                         className="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-[9px] font-bold uppercase tracking-widest flex items-center gap-2 transition-all shadow-lg shadow-blue-600/30"
                       >

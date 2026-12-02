@@ -20,6 +20,7 @@ import { kubernetesTools } from './vibe-coding-repo/src/tools/kubectl-consolidat
 import { ragTools } from './vibe-coding-repo/src/tools/rag.js';
 import { terraformTools } from './vibe-coding-repo/src/tools/terraform.js';
 import { loadGithubMcpTools } from './mcp-github-adapter';
+import { takeEnvSecrets } from './lib/tool-paths';
 
 /**
  * Sentinel hub bootstrap.
@@ -43,7 +44,17 @@ import { loadGithubMcpTools } from './mcp-github-adapter';
 const PORT = Number(process.env.PORT || 3005);
 const HOST = process.env.HUB_HOST || '127.0.0.1';
 
-const HUB_TOKEN = process.env.HUB_TOKEN || crypto.randomBytes(24).toString('hex');
+// Take the hub's own secrets out of process.env: the vendored tools and every child
+// process they spawn inherit it, and nothing there needs these.
+const SECRETS = takeEnvSecrets(['HUB_TOKEN', 'GITHUB_PERSONAL_ACCESS_TOKEN']);
+const HUB_TOKEN_FROM_ENV = Boolean(SECRETS.HUB_TOKEN);
+const HUB_TOKEN = SECRETS.HUB_TOKEN || crypto.randomBytes(24).toString('hex');
+
+// Must match the roots the vendored tools compute at import time.
+const PATH_ROOTS = {
+  workspace: process.env.WORKSPACE_PATH || process.cwd(),
+  rag: process.env.RAG_DOCS_PATH || undefined,
+};
 
 const parseList = (value?: string) =>
   (value || '')
@@ -89,8 +100,8 @@ const githubToolSource: GithubToolSource = {
 };
 
 // Optionally pre-load if a token exists in env (otherwise the adapter just logs a failure).
-if (process.env.GITHUB_PERSONAL_ACCESS_TOKEN) {
-  loadGithubMcpTools()
+if (SECRETS.GITHUB_PERSONAL_ACCESS_TOKEN) {
+  loadGithubMcpTools(SECRETS.GITHUB_PERSONAL_ACCESS_TOKEN)
     .then((tools) => {
       if (tools.length > 0) {
         console.log(`Loaded ${tools.length} GitHub MCP Tools.`);
@@ -108,6 +119,7 @@ async function startServer() {
     allowedHosts: ALLOWED_HOSTS,
     tools: baseMcpTools,
     githubTools: githubToolSource,
+    pathRoots: PATH_ROOTS,
   });
 
   // Vite middleware for development
@@ -146,7 +158,7 @@ async function startServer() {
 
   app.listen(PORT, HOST, () => {
     console.log(`Sentinel hub listening on http://${HOST}:${PORT}`);
-    if (!process.env.HUB_TOKEN) {
+    if (!HUB_TOKEN_FROM_ENV) {
       console.log('Hub API token: generated for this process and injected into the UI.');
     }
     if (HOST !== '127.0.0.1' && HOST !== 'localhost' && HOST !== '::1') {

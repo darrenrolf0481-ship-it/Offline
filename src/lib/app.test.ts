@@ -10,6 +10,8 @@ const TOKEN = 'test-hub-token';
 const tools: HubTool[] = [
   { name: 'filesystem', handler: async (args) => ({ received: args }) },
   { name: 'shell', handler: async () => ({ executed: true }) },
+  { name: 'npm', handler: async () => ({ executed: true }) },
+  { name: 'run_tests', handler: async () => ({ executed: true }) },
 ];
 
 let server: Server;
@@ -25,6 +27,7 @@ beforeAll(async () => {
     ollamaTarget: 'http://127.0.0.1:9',
     allowedHosts: ['phone.lan'],
     tools,
+    pathRoots: { workspace: process.cwd() },
   });
 
   server = await new Promise<Server>((resolve) => {
@@ -87,6 +90,44 @@ describe('createHubApp', () => {
     });
   });
 
+  it.each(['npm', 'run_tests'])(
+    'refuses registered execution tool %s by default',
+    async (tool_name) => {
+      const res = await post('/query_project', { tool_name }, { token: TOKEN });
+      expect(res.status).toBe(403);
+    }
+  );
+
+  it('refuses a path outside the workspace before the tool runs', async () => {
+    const res = await post(
+      '/query_project',
+      { tool_name: 'filesystem', tool_params_json: { action: 'read', path: '../outside.txt' } },
+      { token: TOKEN }
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it('refuses shell get_environment even with execution tools enabled', async () => {
+    vi.stubEnv('HUB_ENABLE_EXEC_TOOLS', '1');
+    try {
+      const denied = await post(
+        '/query_project',
+        { tool_name: 'shell', tool_params_json: { action: 'get_environment' } },
+        { token: TOKEN }
+      );
+      expect(denied.status).toBe(403);
+
+      const allowed = await post(
+        '/query_project',
+        { tool_name: 'shell', tool_params_json: { action: 'which' } },
+        { token: TOKEN }
+      );
+      expect(allowed.status).toBe(200);
+    } finally {
+      vi.stubEnv('HUB_ENABLE_EXEC_TOOLS', '');
+    }
+  });
+
   it('runs an exposed tool and returns its result', async () => {
     const res = await post(
       '/query_project',
@@ -136,6 +177,33 @@ describe('createHubApp', () => {
     const res = await post('/api/setup-mcp-github', { token: 'a'.repeat(20) }, { token: TOKEN });
 
     expect(res.status).toBe(503);
+  });
+
+  it('drops the previous account tools when a GitHub reconnect fails', async () => {
+    let registered: HubTool[] = [{ name: 'gh_old_account', handler: async () => ({}) }];
+    const app = createHubApp({
+      hubToken: TOKEN,
+      allowedOrigins: ['http://allowed.example'],
+      ollamaTarget: 'http://127.0.0.1:9',
+      tools,
+      pathRoots: { workspace: process.cwd() },
+      githubTools: { load: async () => [], set: (t) => (registered = t), get: () => registered },
+    });
+    const ghServer = await new Promise<Server>((resolve) => {
+      const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+    });
+    try {
+      const { port } = ghServer.address() as AddressInfo;
+      const res = await fetch(`http://127.0.0.1:${port}/api/setup-mcp-github`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Hub-Token': TOKEN },
+        body: JSON.stringify({ token: 'b'.repeat(20) }),
+      });
+      expect(res.status).toBe(502);
+      expect(registered).toEqual([]);
+    } finally {
+      await new Promise<void>((resolve) => ghServer.close(() => resolve()));
+    }
   });
 
   it('parses the agency agents once and serves later requests from cache', async () => {

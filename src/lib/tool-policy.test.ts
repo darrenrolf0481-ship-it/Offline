@@ -21,6 +21,33 @@ describe('isToolExposed', () => {
     expect(isToolExposed('shell', env({ HUB_ENABLE_EXEC_TOOLS: 'no' }))).toBe(false);
   });
 
+  it('guards the actual command and automation tool names registered by the app', () => {
+    const registeredExecutionTools = [
+      'npm',
+      'run_tests',
+      'build_project',
+      'start_dev_server',
+      'lint_code',
+      'validate_project',
+      'create_validation_script',
+      'setup_project_automation',
+      'generate_project_docs',
+      'fix_common_issues',
+      'python',
+      'kubectl',
+      'terraform',
+      'search_logs',
+      'get_android_logs',
+      'get_vscode_problems',
+      'get_terminal_history',
+    ];
+
+    for (const tool of registeredExecutionTools) {
+      expect(isToolExposed(tool, env())).toBe(false);
+      expect(isToolExposed(tool, env({ HUB_ENABLE_EXEC_TOOLS: 'true' }))).toBe(true);
+    }
+  });
+
   it('leaves read-only tools available', () => {
     expect(isToolExposed('filesystem', env())).toBe(true);
     expect(isToolExposed('rag', env())).toBe(true);

@@ -15,6 +15,7 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 
 import { isAllowedHost } from './host-check';
 import { isToolExposed, parseToolParams, validateToolParams } from './tool-policy';
+import { checkToolAccess, type PathRoots } from './tool-paths';
 
 /**
  * Structural shape of a dispatchable tool. Params are validated against the tool's
@@ -43,6 +44,8 @@ export interface HubAppOptions {
   allowedHosts?: string[];
   tools: HubTool[];
   githubTools?: GithubToolSource;
+  /** Directories that tool path parameters must stay inside (see `lib/tool-paths.ts`). */
+  pathRoots: PathRoots;
 }
 
 const AGENCY_AGENTS_DIR = 'agency-agents-repo';
@@ -64,6 +67,7 @@ export function createHubApp({
   allowedHosts = [],
   tools,
   githubTools,
+  pathRoots,
 }: HubAppOptions): express.Express {
   const app = express();
   app.disable('x-powered-by');
@@ -158,6 +162,8 @@ export function createHubApp({
         });
       }
 
+      // The previous account's client is closed by now; drop its tools too.
+      githubTools.set([]);
       return res.status(502).json({ status: 'error', message: 'Failed to load GitHub tools.' });
     } catch (err) {
       console.error(err);
@@ -293,7 +299,12 @@ export function createHubApp({
         });
       }
 
-      const result = await toolToRun.handler(validated.value);
+      const access = checkToolAccess(tool_name, validated.value, pathRoots);
+      if (!access.ok) {
+        return res.status(access.status ?? 403).json({ status: 'error', data: access.error });
+      }
+
+      const result = await toolToRun.handler(access.value);
 
       res.json({ status: 'success', mocked: false, data: result });
     } catch (err) {
