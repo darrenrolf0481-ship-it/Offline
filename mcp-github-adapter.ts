@@ -16,15 +16,13 @@ const connection = createGithubConnection(async (token) => {
   return client;
 });
 
-export async function getGithubMcpClient(token?: string): Promise<Client> {
-  const tkn = token || process.env.GITHUB_PERSONAL_ACCESS_TOKEN;
-  if (!tkn) {
-    throw new Error('GITHUB_PERSONAL_ACCESS_TOKEN is required to connect to GitHub MCP');
-  }
-  return connection.get(tkn);
+/** `server.ts` removes the token from process.env at startup and passes it in explicitly. */
+export async function getGithubMcpClient(token: string): Promise<Client> {
+  if (!token) throw new Error('A GitHub token is required to connect to GitHub MCP');
+  return connection.get(token);
 }
 
-export async function loadGithubMcpTools(token?: string) {
+export async function loadGithubMcpTools(token: string) {
   let client: Client | undefined;
   try {
     const connected = await getGithubMcpClient(token);

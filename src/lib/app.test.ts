@@ -27,6 +27,7 @@ beforeAll(async () => {
     ollamaTarget: 'http://127.0.0.1:9',
     allowedHosts: ['phone.lan'],
     tools,
+    pathRoots: { workspace: process.cwd() },
   });
 
   server = await new Promise<Server>((resolve) => {
@@ -97,6 +98,36 @@ describe('createHubApp', () => {
     }
   );
 
+  it('refuses a path outside the workspace before the tool runs', async () => {
+    const res = await post(
+      '/query_project',
+      { tool_name: 'filesystem', tool_params_json: { action: 'read', path: '../outside.txt' } },
+      { token: TOKEN }
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it('refuses shell get_environment even with execution tools enabled', async () => {
+    vi.stubEnv('HUB_ENABLE_EXEC_TOOLS', '1');
+    try {
+      const denied = await post(
+        '/query_project',
+        { tool_name: 'shell', tool_params_json: { action: 'get_environment' } },
+        { token: TOKEN }
+      );
+      expect(denied.status).toBe(403);
+
+      const allowed = await post(
+        '/query_project',
+        { tool_name: 'shell', tool_params_json: { action: 'which' } },
+        { token: TOKEN }
+      );
+      expect(allowed.status).toBe(200);
+    } finally {
+      vi.stubEnv('HUB_ENABLE_EXEC_TOOLS', '');
+    }
+  });
+
   it('runs an exposed tool and returns its result', async () => {
     const res = await post(
       '/query_project',
@@ -155,6 +186,7 @@ describe('createHubApp', () => {
       allowedOrigins: ['http://allowed.example'],
       ollamaTarget: 'http://127.0.0.1:9',
       tools,
+      pathRoots: { workspace: process.cwd() },
       githubTools: { load: async () => [], set: (t) => (registered = t), get: () => registered },
     });
     const ghServer = await new Promise<Server>((resolve) => {
