@@ -10,6 +10,8 @@ const TOKEN = 'test-hub-token';
 const tools: HubTool[] = [
   { name: 'filesystem', handler: async (args) => ({ received: args }) },
   { name: 'shell', handler: async () => ({ executed: true }) },
+  { name: 'npm', handler: async () => ({ executed: true }) },
+  { name: 'run_tests', handler: async () => ({ executed: true }) },
 ];
 
 let server: Server;
@@ -86,6 +88,14 @@ describe('createHubApp', () => {
       data: expect.stringContaining('HUB_ENABLE_EXEC_TOOLS'),
     });
   });
+
+  it.each(['npm', 'run_tests'])(
+    'refuses registered execution tool %s by default',
+    async (tool_name) => {
+      const res = await post('/query_project', { tool_name }, { token: TOKEN });
+      expect(res.status).toBe(403);
+    }
+  );
 
   it('runs an exposed tool and returns its result', async () => {
     const res = await post(

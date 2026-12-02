@@ -23,7 +23,7 @@ export default function TerminalPanel() {
                 Clear
               </button>
               <button
-                onClick={runCode}
+                onClick={() => runCode()}
                 className="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold flex items-center gap-2 transition-all shadow-lg shadow-blue-600/30"
               >
                 <Play size={14} />

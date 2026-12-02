@@ -8,13 +8,36 @@
 
 /** Tools that can run code or mutate the machine. Opt-in via HUB_ENABLE_EXEC_TOOLS. */
 export const EXECUTION_TOOLS: ReadonlySet<string> = new Set([
+  // Command interpreters and infrastructure clients.
   'shell',
   'git',
-  'nodejs',
   'python',
-  'kubernetes',
   'kubectl',
   'terraform',
+  // nodejs-consolidated.ts and testing.ts: run npm scripts / project tooling.
+  'npm',
+  'run_tests',
+  'build_project',
+  'start_dev_server',
+  'lint_code',
+  // automation.ts: runs project scripts and writes files into the project.
+  'validate_project',
+  'create_validation_script',
+  'setup_project_automation',
+  'generate_project_docs',
+  'fix_common_issues',
+  // diagnostics.ts: these build shell command lines (some interpolate string params such
+  // as `pattern` and `tag`, i.e. command injection), run tsc/eslint with project config,
+  // or read shell history outside the workspace.
+  'get_vscode_problems',
+  'search_logs',
+  'get_terminal_history',
+  'get_xcode_logs',
+  'get_android_logs',
+  'get_react_native_logs',
+  // Module-level names from earlier releases; harmless, and safe if a tool is renamed back.
+  'nodejs',
+  'kubernetes',
   'automation',
   'testing',
   'diagnostics',
