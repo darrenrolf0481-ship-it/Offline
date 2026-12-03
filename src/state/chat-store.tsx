@@ -10,6 +10,7 @@ import React, {
 
 import type { ChatMessage, ChatSession } from '../../types';
 import { hashContext } from '../../lib/hash';
+import { newId } from '../../lib/id';
 import { streamChat } from '../../lib/llm';
 import { usePersistedState } from '../../lib/storage';
 import { useLlm } from './llm-store';
@@ -17,6 +18,39 @@ import { useSentinel } from './sentinel-store';
 import { useStableActions } from './use-stable-actions';
 
 type ChatRole = 'system' | 'user';
+
+/** Minimal Web Speech API surface this slice uses (not in the TS DOM lib). */
+interface SpeechRecognitionAlternative {
+  transcript: string;
+}
+interface SpeechRecognitionResultList {
+  [index: number]: { [index: number]: SpeechRecognitionAlternative };
+}
+interface SpeechRecognitionEventLike {
+  results: SpeechRecognitionResultList;
+}
+interface SpeechRecognitionErrorEventLike {
+  error?: string;
+}
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+interface SpeechRecognitionCtor {
+  new (): SpeechRecognitionLike;
+}
+function speechRecognitionCtor(): SpeechRecognitionCtor | undefined {
+  const w = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
+}
 
 /**
  * Conversation state: the live thread, saved sessions, composer input, attachments and
@@ -49,31 +83,32 @@ function useChatState() {
 
   const chatEndRef = useRef<HTMLDivElement>(null);
   const assistantFileInputRef = useRef<HTMLInputElement>(null);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   // Initialize Speech Recognition
   useEffect(() => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      recognitionRef.current = new SpeechRecognition();
-      recognitionRef.current.continuous = false;
-      recognitionRef.current.interimResults = false;
+    const Ctor = speechRecognitionCtor();
+    if (Ctor) {
+      const recognition = new Ctor();
+      recognition.continuous = false;
+      recognition.interimResults = false;
 
-      recognitionRef.current.onresult = (event: any) => {
+      recognition.onresult = (event) => {
         const transcript = event.results[0][0].transcript;
         setUserInput((prev) => prev + (prev ? ' ' : '') + transcript);
         setIsListening(false);
       };
 
-      recognitionRef.current.onerror = (event: any) => {
+      recognition.onerror = (event) => {
         console.error('Speech recognition error:', event.error);
         setIsListening(false);
       };
 
-      recognitionRef.current.onend = () => {
+      recognition.onend = () => {
         setIsListening(false);
       };
+
+      recognitionRef.current = recognition;
     }
 
     return () => {
@@ -131,40 +166,42 @@ function useChatState() {
     }
 
     setIsTyping(true);
+    const fallbackSession = (): ChatSession => ({
+      id: newId(),
+      messages: [...chatHistory],
+      summary: 'No summary available (Connection error)',
+      updatedAt: Date.now(),
+    });
     try {
       const ollama = getOllama();
       const chatContext = chatHistory.map((m) => `${m.role.toUpperCase()}: ${m.text}`).join('\n');
-      const response = await ollama.chat({
-        model: llmConfig.model,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'Summarize the following conversation in one or two sentences. Focus on the main topics discussed.',
-          },
-          { role: 'user', content: chatContext },
-        ],
-        stream: false,
-      });
+      const summary = await streamChat(
+        ollama,
+        {
+          model: llmConfig.model,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Summarize the following conversation in one or two sentences. Focus on the main topics discussed.',
+            },
+            { role: 'user', content: chatContext },
+          ],
+        },
+        () => {}
+      );
 
       const newSession: ChatSession = {
-        id: Date.now().toString(),
+        id: newId(),
         messages: [...chatHistory],
-        summary: response.message.content,
+        summary,
         updatedAt: Date.now(),
       };
 
       setSessions((prev) => [newSession, ...prev]);
       setChatHistory([]);
     } catch {
-      // Fallback: save anyway without summary or with generic
-      const newSession: ChatSession = {
-        id: Date.now().toString(),
-        messages: [...chatHistory],
-        summary: 'No summary available (Connection error)',
-        updatedAt: Date.now(),
-      };
-      setSessions((prev) => [newSession, ...prev]);
+      setSessions((prev) => [fallbackSession(), ...prev]);
       setChatHistory([]);
     } finally {
       setIsTyping(false);
@@ -255,7 +292,7 @@ function useChatState() {
 
       // Record experience
       const newExp = {
-        id: Date.now().toString(),
+        id: newId(),
         intent: correctedInput.split(' ').slice(0, 3).join(' '),
         sentiment: 'positive' as const,
         actionTaken: 'Inference',

@@ -33,7 +33,7 @@ export async function loadGithubMcpTools(token: string) {
       name: tool.name,
       description: tool.description,
       inputSchema: tool.inputSchema,
-      handler: async (args: any) => {
+      handler: async (args: Record<string, unknown>) => {
         const result = await connected.callTool({
           name: tool.name,
           arguments: args,

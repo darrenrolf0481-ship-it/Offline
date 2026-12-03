@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
-import type { Agent, AgentRun } from '../../types';
+import type { AgencyAgent, Agent, AgentRun } from '../../types';
 import { hubFetch } from '../../lib/hub';
+import { newId } from '../../lib/id';
 import { usePersistedState } from '../../lib/storage';
 import { useSentinel } from './sentinel-store';
 import { useStableActions } from './use-stable-actions';
@@ -14,12 +15,12 @@ function useAgentsState() {
 
   const [agents, setAgents] = usePersistedState<Agent[]>('hub_agents', []);
   const [agentRuns, setAgentRuns] = usePersistedState<AgentRun[]>('hub_agent_runs', []);
-  const [availableAgencyAgents, setAvailableAgencyAgents] = useState<any[]>([]);
+  const [availableAgencyAgents, setAvailableAgencyAgents] = useState<AgencyAgent[]>([]);
   const [isAgencyImportModalOpen, setIsAgencyImportModalOpen] = useState(false);
 
   const createAgent = () => {
     const newAgent: Agent = {
-      id: Date.now().toString(),
+      id: newId(),
       name: 'Sentinel-Alpha',
       role: 'Research & Logic Analyst',
       goal: 'Identify architectural improvements for the current hub.',
@@ -46,9 +47,9 @@ function useAgentsState() {
     }
   };
 
-  const importAgencyAgent = (agencyAgent: any) => {
+  const importAgencyAgent = (agencyAgent: AgencyAgent) => {
     const newAgent: Agent = {
-      id: Date.now().toString() + Math.random().toString(36).substring(7),
+      id: newId(),
       name: agencyAgent.name,
       role: agencyAgent.category.toUpperCase(),
       goal: agencyAgent.description,
@@ -76,7 +77,7 @@ function useAgentsState() {
     const agent = agents.find((a) => a.id === agentId);
     if (!agent) return;
 
-    const runId = Math.random().toString(36).substr(2, 9);
+    const runId = newId();
     const newRun: AgentRun = {
       id: runId,
       agentId,
@@ -161,7 +162,7 @@ function useAgentsState() {
       return;
     }
 
-    const runId = Math.random().toString(36).substr(2, 9);
+    const runId = newId();
     const newRun: AgentRun = {
       id: runId,
       agentId: sourceId,

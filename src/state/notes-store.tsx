@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 
 import type { Note } from '../../types';
+import { newId } from '../../lib/id';
 import { usePersistedState } from '../../lib/storage';
 import { useStableActions } from './use-stable-actions';
 import { useTimers } from './use-timers';
@@ -51,30 +52,31 @@ function useNotesState() {
 
   const addNote = () => {
     const newNote: Note = {
-      id: Date.now().toString(),
+      id: newId(),
       title: 'New Entry',
       content: '',
       updatedAt: Date.now(),
     };
-    setNotes([newNote, ...notes]);
+    setNotes((prev) => [newNote, ...prev]);
     setSelectedNoteId(newNote.id);
     setActiveTab('notes');
     setIsMobileNotesEditorOpen(true);
   };
 
   const updateNote = (id: string, updates: Partial<Note>) => {
-    setNotes(notes.map((n) => (n.id === id ? { ...n, ...updates, updatedAt: Date.now() } : n)));
+    setNotes((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, ...updates, updatedAt: Date.now() } : n))
+    );
   };
 
   const deleteNote = (id: string) => {
-    const filtered = notes.filter((n) => n.id !== id);
-    setNotes(filtered);
-    if (selectedNoteId === id) {
-      setSelectedNoteId(filtered.length > 0 ? filtered[0].id : null);
-    }
+    setNotes((prev) => prev.filter((n) => n.id !== id));
+    // Clearing the selection lets the hydration effect above pick the first remaining
+    // note from the updated list, and keeps the updater free of side effects.
+    if (selectedNoteId === id) setSelectedNoteId(null);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = (e: { target: { files: FileList | File[] | null } }) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
@@ -83,7 +85,7 @@ function useNotesState() {
       reader.onload = (event) => {
         const content = event.target?.result as string;
         const newNote: Note = {
-          id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+          id: newId(),
           title: file.name,
           content: content || 'Empty file',
           updatedAt: Date.now(),
@@ -121,7 +123,7 @@ function useNotesState() {
 
       const data = await response.json();
       const filesToImport = Array.isArray(data)
-        ? data.filter((item: any) => item.type === 'file')
+        ? data.filter((item: { type?: string }) => item.type === 'file')
         : [data];
 
       if (filesToImport.length === 0) {
@@ -133,7 +135,7 @@ function useNotesState() {
         const content = await fileResponse.text();
 
         const newNote: Note = {
-          id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+          id: newId(),
           title: `[GH] ${fileMetadata.name}`,
           content: content,
           updatedAt: Date.now(),

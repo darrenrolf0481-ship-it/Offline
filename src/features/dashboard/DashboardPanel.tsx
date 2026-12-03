@@ -30,8 +30,7 @@ export default function DashboardPanel() {
             e.preventDefault();
             const files = e.dataTransfer.files;
             if (files && files.length > 0) {
-              const event = { target: { files } } as any;
-              handleFileUpload(event);
+              handleFileUpload({ target: { files } });
             }
           }}
           className="group relative bg-[#0b0e14]/40 border-2 border-dashed border-slate-800 hover:border-blue-500/50 rounded-[40px] p-12 transition-all cursor-pointer flex flex-col items-center justify-center text-center overflow-hidden"
