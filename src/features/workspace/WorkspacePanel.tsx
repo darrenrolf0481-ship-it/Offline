@@ -22,6 +22,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { shortCommitId } from '../../../lib/git-history';
 import { useSandbox } from '../../state/sandbox-store';
 import { useHubUi } from '../../state/ui-store';
 import { useWorkspace } from '../../state/workspace-store';
@@ -443,7 +444,7 @@ export default function WorkspacePanel() {
                             <p className="text-xs text-slate-300 font-medium">{commit.message}</p>
                             <div className="flex items-center justify-between mt-1">
                               <span className="text-[10px] text-slate-600 font-mono italic">
-                                #{commit.id}
+                                #{shortCommitId(commit.id)}
                               </span>
                               <span className="text-[10px] text-slate-600">
                                 {new Date(commit.timestamp).toLocaleTimeString()}

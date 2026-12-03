@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 
 import type { GitCommit, GitState, Project, Task, VFile, VFolder } from '../../types';
+import { addCommit } from '../../lib/git-history';
 import { newId } from '../../lib/id';
 import { projectZipEntries, projectZipName } from '../../lib/project-export';
 import { streamChat } from '../../lib/llm';
@@ -426,7 +427,7 @@ function useWorkspaceState() {
         if (gs.projectId === projectId) {
           return {
             ...gs,
-            commits: [newCommit, ...gs.commits],
+            commits: addCommit(gs.commits, newCommit),
             stagedFiles: [],
           };
         }
