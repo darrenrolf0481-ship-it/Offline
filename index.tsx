@@ -3,13 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   AlertCircle,
-  Bell,
   Github,
   History,
   Menu,
   Plus,
   RefreshCcw,
-  Search,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -363,23 +361,6 @@ const HubShell = () => {
           </div>
 
           <div className="flex items-center gap-2 lg:gap-4">
-            <div className="relative group hidden md:block">
-              <Search
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-blue-400 transition-colors"
-                size={16}
-              />
-              <input
-                type="text"
-                placeholder="Search..."
-                className="bg-slate-900 border border-slate-800 rounded-full py-1.5 pl-10 pr-4 text-sm focus:outline-none focus:border-blue-500 transition-all w-48 lg:w-64"
-              />
-            </div>
-            <button
-              aria-label="Notifications"
-              className="p-2 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded-full transition-all"
-            >
-              <Bell size={18} aria-hidden="true" />
-            </button>
             <div
               aria-hidden="true"
               className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300"
