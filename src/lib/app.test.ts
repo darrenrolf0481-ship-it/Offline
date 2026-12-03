@@ -12,6 +12,18 @@ const tools: HubTool[] = [
   { name: 'shell', handler: async () => ({ executed: true }) },
   { name: 'npm', handler: async () => ({ executed: true }) },
   { name: 'run_tests', handler: async () => ({ executed: true }) },
+  {
+    name: 'read_log_file',
+    handler: async () => ({
+      content: [{ type: 'text', text: JSON.stringify({ success: false, error: 'ENOENT' }) }],
+    }),
+  },
+  {
+    name: 'rag_status',
+    handler: async () => {
+      throw new Error('index corrupt');
+    },
+  },
 ];
 
 let server: Server;
@@ -139,6 +151,28 @@ describe('createHubApp', () => {
     const body = (await res.json()) as { status: string; data: { received: unknown } };
     expect(body.status).toBe('success');
     expect(body.data.received).toEqual({ action: 'list', path: '.' });
+  });
+
+  it('answers 422 with the message when a tool reports a failure', async () => {
+    const res = await post(
+      '/query_project',
+      { tool_name: 'read_log_file', tool_params_json: { logPath: 'app.log' } },
+      { token: TOKEN }
+    );
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { status: string; data: string };
+    expect(body).toMatchObject({ status: 'error', data: 'ENOENT' });
+  });
+
+  it('answers 500 when a tool throws', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await post('/query_project', { tool_name: 'rag_status' }, { token: TOKEN });
+      expect(res.status).toBe(500);
+      expect(await res.json()).toMatchObject({ status: 'error', data: 'index corrupt' });
+    } finally {
+      errorLog.mockRestore();
+    }
   });
 
   it('rejects malformed params before dispatch', async () => {

@@ -128,11 +128,12 @@ function useAgentsState() {
         }),
       });
 
-      if (!response.ok) {
-        throw new Error(`MCP Proxy error: ${response.statusText}`);
+      const data = (await response.json().catch(() => ({}))) as { status?: string; data?: unknown };
+      if (!response.ok || data.status !== 'success') {
+        const detail = typeof data.data === 'string' ? data.data : response.statusText;
+        throw new Error(`Tool failed (${response.status}): ${detail || 'no details'}`);
       }
 
-      const data = await response.json();
       const stringifiedResponse = JSON.stringify(data.data || data);
       const truncated =
         stringifiedResponse.length > 300
