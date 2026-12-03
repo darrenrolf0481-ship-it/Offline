@@ -3,6 +3,8 @@ export interface Note {
   title: string;
   content: string;
   updatedAt: number;
+  /** Shared with agents' Knowledge Base tools. Off unless the user turns it on. */
+  agentVisible?: boolean;
 }
 
 export interface VFile {
