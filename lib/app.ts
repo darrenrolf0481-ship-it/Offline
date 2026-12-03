@@ -47,6 +47,8 @@ export interface HubAppOptions {
   githubTools?: GithubToolSource;
   /** Directories that tool path parameters must stay inside (see `lib/tool-paths.ts`). */
   pathRoots: PathRoots;
+  /** Where the vendored agency agents live. Defaults to `<cwd>/agency-agents-repo`. */
+  agencyAgentsDir?: string;
 }
 
 const AGENCY_AGENTS_DIR = 'agency-agents-repo';
@@ -69,6 +71,7 @@ export function createHubApp({
   tools,
   githubTools,
   pathRoots,
+  agencyAgentsDir = path.join(process.cwd(), AGENCY_AGENTS_DIR),
 }: HubAppOptions): express.Express {
   const app = express();
   app.disable('x-powered-by');
@@ -182,9 +185,11 @@ export function createHubApp({
         return res.json({ status: 'success', agents: agencyAgentsCache });
       }
 
-      const repoPath = path.join(process.cwd(), AGENCY_AGENTS_DIR);
+      const repoPath = agencyAgentsDir;
       if (!fs.existsSync(repoPath)) {
-        return res.json({ status: 'error', message: 'Repository not found' });
+        return res
+          .status(404)
+          .json({ status: 'error', message: 'The agency agents folder is missing on the hub.' });
       }
 
       const agents: unknown[] = [];

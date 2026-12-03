@@ -17,6 +17,8 @@ function useAgentsState() {
   const [agentRuns, setAgentRuns] = usePersistedState<AgentRun[]>('hub_agent_runs', []);
   const [availableAgencyAgents, setAvailableAgencyAgents] = useState<AgencyAgent[]>([]);
   const [isAgencyImportModalOpen, setIsAgencyImportModalOpen] = useState(false);
+  /** A failure the Agents panel shows inline (instead of the console or `alert()`). */
+  const [agentsNotice, setAgentsNotice] = useState<string | null>(null);
 
   const createAgent = () => {
     const newAgent: Agent = {
@@ -37,13 +39,22 @@ function useAgentsState() {
   const fetchAgencyAgents = async () => {
     try {
       const res = await hubFetch('/api/agency-agents');
-      const json = await res.json();
-      if (json.status === 'success') {
-        setAvailableAgencyAgents(json.agents);
-        setIsAgencyImportModalOpen(true);
+      const json = (await res.json().catch(() => ({}))) as {
+        status?: string;
+        agents?: AgencyAgent[];
+        message?: string;
+      };
+      if (!res.ok || json.status !== 'success' || !Array.isArray(json.agents)) {
+        setAgentsNotice(
+          `Could not load agency agents: ${json.message || res.statusText || `HTTP ${res.status}`}`
+        );
+        return;
       }
-    } catch (e) {
-      console.error(e);
+      setAgentsNotice(null);
+      setAvailableAgencyAgents(json.agents);
+      setIsAgencyImportModalOpen(true);
+    } catch {
+      setAgentsNotice('Could not load agency agents: the hub is not reachable.');
     }
   };
 
@@ -159,7 +170,7 @@ function useAgentsState() {
     // Pick another agent to bridge with, or fail if none available
     const targetAgent = agents.find((a) => a.id !== sourceId);
     if (!targetAgent) {
-      alert('Need at least two agents to establish a bridge.');
+      setAgentsNotice('A bridge needs at least two agents. Deploy or import another one first.');
       return;
     }
 
@@ -240,6 +251,7 @@ function useAgentsState() {
     runAgent,
     setAgentRuns,
     setAgents,
+    setAgentsNotice,
     setAvailableAgencyAgents,
     setIsAgencyImportModalOpen,
     updateAgent,
@@ -249,11 +261,12 @@ function useAgentsState() {
     () => ({
       agents,
       agentRuns,
+      agentsNotice,
       availableAgencyAgents,
       isAgencyImportModalOpen,
       ...actions,
     }),
-    [agents, agentRuns, availableAgencyAgents, isAgencyImportModalOpen, actions]
+    [agents, agentRuns, agentsNotice, availableAgencyAgents, isAgencyImportModalOpen, actions]
   );
 }
 

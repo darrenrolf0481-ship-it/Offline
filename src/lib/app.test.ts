@@ -240,6 +240,30 @@ describe('createHubApp', () => {
     }
   });
 
+  it('answers 404 when the agency agents folder is missing', async () => {
+    const app = createHubApp({
+      hubToken: TOKEN,
+      allowedOrigins: ['http://allowed.example'],
+      ollamaTarget: 'http://127.0.0.1:9',
+      tools,
+      pathRoots: { workspace: process.cwd() },
+      agencyAgentsDir: '/nonexistent/agency-agents-repo',
+    });
+    const missing = await new Promise<Server>((resolve) => {
+      const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+    });
+    try {
+      const { port } = missing.address() as AddressInfo;
+      const res = await fetch(`http://127.0.0.1:${port}/api/agency-agents`, {
+        headers: { 'X-Hub-Token': TOKEN },
+      });
+      expect(res.status).toBe(404);
+      expect(await res.json()).toMatchObject({ status: 'error' });
+    } finally {
+      await new Promise<void>((resolve) => missing.close(() => resolve()));
+    }
+  });
+
   it('parses the agency agents once and serves later requests from cache', async () => {
     const get = () =>
       fetch(baseUrl + '/api/agency-agents', { headers: { 'X-Hub-Token': TOKEN } }).then((r) =>

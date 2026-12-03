@@ -1,17 +1,30 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Activity, Bot, Cpu, Download, Plus, Share, ShieldCheck, Trash2, Zap } from 'lucide-react';
+import {
+  Activity,
+  Bot,
+  Cpu,
+  Download,
+  Plus,
+  Share,
+  ShieldCheck,
+  Trash2,
+  X,
+  Zap,
+} from 'lucide-react';
 import { useAgents } from '../../state/agents-store';
 
 export default function AgentsPanel() {
   const {
     agentRuns,
     agents,
+    agentsNotice,
     bridgeAgents,
     createAgent,
     deleteAgent,
     fetchAgencyAgents,
     runAgent,
+    setAgentsNotice,
     updateAgent,
   } = useAgents();
   return (
@@ -42,6 +55,22 @@ export default function AgentsPanel() {
           </button>
         </div>
       </div>
+
+      {agentsNotice && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-sm text-red-200"
+        >
+          <p>{agentsNotice}</p>
+          <button
+            onClick={() => setAgentsNotice(null)}
+            aria-label="Dismiss message"
+            className="shrink-0 rounded p-1 text-red-300 hover:text-white"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Agent Config Column */}
