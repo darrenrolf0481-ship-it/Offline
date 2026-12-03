@@ -17,6 +17,7 @@ const WRITE_DELAY_MS = 250;
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const pendingValues = new Map<string, unknown>();
 const warnedKeys = new Set<string>();
 
 function warnOnce(key: string, message: string) {
@@ -112,27 +113,34 @@ function removeLocal(key: string) {
   }
 }
 
-/** Read a collection from IndexedDB, migrating any legacy localStorage payload. */
+/**
+ * Read a collection. A localStorage copy of an IndexedDB-backed key wins over the
+ * IndexedDB value, because one only exists when it is the newest data: written when
+ * IndexedDB could not confirm a write, by the unload flush (whose IndexedDB write may
+ * be cut off by teardown), or by releases that predate IndexedDB. It is moved into
+ * IndexedDB and dropped once IndexedDB has it.
+ */
 export async function loadPersisted<T>(key: string, fallback: T): Promise<T> {
   const db = await openDb();
-  const stored = await idbGet<T>(db, key);
-  if (stored !== undefined) return stored;
 
+  let local: T | undefined;
   try {
-    const legacy = localStorage.getItem(key);
-    if (legacy !== null) {
-      const parsed = JSON.parse(legacy) as T;
-      // Only drop the old copy once IndexedDB has it: a browser without usable
-      // IndexedDB would otherwise lose the only copy on the next reload.
-      if (await idbSet(db, key, parsed)) removeLocal(key);
-      return parsed;
-    }
+    const raw = localStorage.getItem(key);
+    if (raw !== null) local = JSON.parse(raw) as T;
   } catch {
-    // Corrupt legacy payload: drop it rather than blocking startup.
+    // Corrupt payload: drop it rather than blocking startup.
     removeLocal(key);
   }
 
-  return fallback;
+  if (local !== undefined) {
+    // Only drop the local copy once IndexedDB has it: a browser without usable
+    // IndexedDB would otherwise lose the only copy on the next reload.
+    if (await idbSet(db, key, local)) removeLocal(key);
+    return local;
+  }
+
+  const stored = await idbGet<T>(db, key);
+  return stored !== undefined ? stored : fallback;
 }
 
 /** Debounced, non-throwing write: IndexedDB first, localStorage as a last resort. */
@@ -140,17 +148,50 @@ export function persist(key: string, value: unknown): void {
   const existing = pendingTimers.get(key);
   if (existing) clearTimeout(existing);
 
+  pendingValues.set(key, value);
   pendingTimers.set(
     key,
     setTimeout(() => {
       pendingTimers.delete(key);
-      void (async () => {
-        const db = await openDb();
-        if (await idbSet(db, key, value)) return;
-        writeLocal(key, value);
-      })();
+      pendingValues.delete(key);
+      writeNow(key, value);
     }, WRITE_DELAY_MS)
   );
+}
+
+function writeNow(key: string, value: unknown): void {
+  void (async () => {
+    const db = await openDb();
+    if (await idbSet(db, key, value)) {
+      // IndexedDB has it; drop any localStorage copy so they cannot diverge.
+      removeLocal(key);
+      return;
+    }
+    writeLocal(key, value);
+  })();
+}
+
+/**
+ * Write every debounced value immediately. Called on pagehide/beforeunload so the
+ * last ~250ms of edits are not lost when the tab closes or reloads. IndexedDB
+ * writes may still be cut off during teardown, so localStorage is used as a
+ * synchronous fallback for anything IndexedDB cannot confirm.
+ */
+export function flushPersisted(): void {
+  for (const [key, timer] of pendingTimers) {
+    clearTimeout(timer);
+    const value = pendingValues.get(key);
+    pendingTimers.delete(key);
+    pendingValues.delete(key);
+    if (value === undefined) continue;
+    writeLocal(key, value);
+    writeNow(key, value);
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushPersisted);
+  window.addEventListener('beforeunload', flushPersisted);
 }
 
 /**

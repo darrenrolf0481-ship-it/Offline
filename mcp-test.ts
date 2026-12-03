@@ -1,6 +1,5 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
-import fetch from 'node-fetch';
 
 async function main() {
   console.log('Connecting to GitHub MCP...');

@@ -53,7 +53,7 @@ export default function AgencyImportModal() {
         </div>
         <div className="p-6 overflow-y-auto custom-scrollbar flex-1 bg-gradient-to-b from-slate-900/30 to-transparent">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {availableAgencyAgents.map((agent: any) => (
+            {availableAgencyAgents.map((agent) => (
               <div
                 key={agent.id}
                 className="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl hover:border-teal-500/40 transition-colors flex flex-col gap-3 group relative"

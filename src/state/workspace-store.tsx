@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 
 import type { GitCommit, GitState, Project, Task, VFile, VFolder } from '../../types';
+import { newId } from '../../lib/id';
 import { streamChat } from '../../lib/llm';
 import { usePersistedState } from '../../lib/storage';
 import { useChat } from './chat-store';
@@ -71,7 +72,7 @@ function useWorkspaceState() {
   // --- Project & File Management ---
   const addProject = () => {
     const newProject: Project = {
-      id: Date.now().toString(),
+      id: newId(),
       name: 'New Project',
       description: 'System-initialized workspace node.',
       updatedAt: Date.now(),
@@ -89,7 +90,7 @@ function useWorkspaceState() {
 
   const addFolder = (projectId: string) => {
     const newFolder: VFolder = {
-      id: Date.now().toString(),
+      id: newId(),
       name: 'New Folder',
       projectId: projectId,
       updatedAt: Date.now(),
@@ -111,7 +112,7 @@ function useWorkspaceState() {
 
   const addFile = (projectId: string, folderId: string | null = null) => {
     const newFile: VFile = {
-      id: Date.now().toString(),
+      id: newId(),
       name: 'script.js',
       content: '// Local JS Entry Point\nconsole.log("Hello from Sentinel Code Node");',
       language: 'javascript',
@@ -198,7 +199,7 @@ function useWorkspaceState() {
       reader.onload = (event) => {
         const content = event.target?.result as string;
         const newFile: VFile = {
-          id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+          id: newId(),
           name: file.name,
           content: content || '',
           language: getLanguageFromExtension(file.name),
@@ -220,7 +221,7 @@ function useWorkspaceState() {
     try {
       const { default: JSZip } = await import('jszip');
       const contents = await new JSZip().loadAsync(file);
-      const projectId = Date.now().toString();
+      const projectId = newId();
       const projectName = file.name.replace('.zip', '');
 
       const newProject: Project = {
@@ -245,7 +246,7 @@ function useWorkspaceState() {
           for (const part of parts) {
             currentPath += part + '/';
             if (!folderMap.has(currentPath)) {
-              const folderId = Math.random().toString(36).substr(2, 9);
+              const folderId = newId();
               folderMap.set(currentPath, folderId);
               newFolders.push({
                 id: folderId,
@@ -261,7 +262,7 @@ function useWorkspaceState() {
           for (let i = 0; i < parts.length - 1; i++) {
             currentPath += parts[i] + '/';
             if (!folderMap.has(currentPath)) {
-              const folderId = Math.random().toString(36).substr(2, 9);
+              const folderId = newId();
               folderMap.set(currentPath, folderId);
               newFolders.push({
                 id: folderId,
@@ -288,7 +289,7 @@ function useWorkspaceState() {
 
           const content = await item.async('string');
           newFiles.push({
-            id: Math.random().toString(36).substr(2, 9),
+            id: newId(),
             name: fileName,
             content,
             language: getLanguageFromExtension(fileName),
@@ -414,7 +415,7 @@ function useWorkspaceState() {
       .map((f) => ({ id: f.id, content: f.content }));
 
     const newCommit: GitCommit = {
-      id: Math.random().toString(36).substr(2, 9),
+      id: newId(),
       message,
       timestamp: Date.now(),
       author: 'Sentinel Core',
@@ -464,7 +465,7 @@ function useWorkspaceState() {
   // --- Task Management ---
   const addTask = (projectId: string) => {
     const newTask: Task = {
-      id: Date.now().toString(),
+      id: newId(),
       projectId,
       title: 'New Task',
       description: '',

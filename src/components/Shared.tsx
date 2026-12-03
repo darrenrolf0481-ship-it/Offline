@@ -1,4 +1,5 @@
 import React, { memo } from 'react';
+import type { LucideIcon } from 'lucide-react';
 
 export const POPULAR_MODELS = [
   { name: 'llama3:8b', size: '4.7GB', desc: 'Most popular general purpose model' },
@@ -15,7 +16,7 @@ export const SidebarItem = ({
   active,
   onClick,
 }: {
-  icon: any;
+  icon: LucideIcon;
   label: string;
   active?: boolean;
   onClick: () => void;
@@ -40,7 +41,7 @@ export const StatCard = memo(function StatCard({
   value,
   status,
 }: {
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: string;
   status: string;

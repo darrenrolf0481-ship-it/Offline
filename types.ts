@@ -48,6 +48,14 @@ export interface Agent {
   updatedAt: number;
 }
 
+export interface AgencyAgent {
+  id: string;
+  category: string;
+  name: string;
+  description: string;
+  content: string;
+}
+
 export interface AgentRun {
   id: string;
   agentId: string;
