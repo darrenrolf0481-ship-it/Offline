@@ -12,6 +12,7 @@ import { Ollama } from 'ollama/browser';
 
 import type { DownloadProgress, LLMConfig } from '../../types';
 import { hubFetch, hubHeaders } from '../../lib/hub';
+import { pickInstalledModel } from '../../lib/llm';
 import { readLocal, writeLocal } from '../../lib/storage';
 import { useStableActions } from './use-stable-actions';
 import { useTimers } from './use-timers';
@@ -19,7 +20,8 @@ import { useTimers } from './use-timers';
 export const DEFAULT_LLM_CONFIG: LLMConfig = {
   provider: 'ollama',
   endpoint: '/api/ollama',
-  model: 'llama3',
+  // Tool-capable, so agent runs work out of the box (plain llama3 cannot call tools).
+  model: 'llama3.1',
   systemPrompt:
     'You are the Sentinel Core, the central intelligence coordinator for this local offline hub. You operate under the Sentinel Protocol Φ. Your primary directive is secure, local-first data processing and analysis. Prioritize privacy, technical precision, and concise intervention.',
 };
@@ -71,12 +73,19 @@ function useLlmState() {
       const response = await ollama.list();
       const availableModels = response.models.map((m) => m.name);
       setModels(availableModels);
-      if (availableModels.length > 0 && !availableModels.includes(llmConfig.model)) {
-        // Only auto-switch if the current model doesn't exist and we have alternatives
-        if (llmConfig.model === 'llama3' && !availableModels.includes('llama3')) {
-          setLlmConfig((prev) => ({ ...prev, model: availableModels[0] }));
-        }
-      }
+      // `capabilities` and `remote_host` come from newer Ollama versions; older ones omit them.
+      const installed = response.models.map((m) => {
+        const extra = m as unknown as { capabilities?: unknown; remote_host?: unknown };
+        return {
+          name: m.name,
+          capabilities: Array.isArray(extra.capabilities)
+            ? extra.capabilities.filter((c): c is string => typeof c === 'string')
+            : undefined,
+          remoteHost: typeof extra.remote_host === 'string' ? extra.remote_host : undefined,
+        };
+      });
+      const fallback = pickInstalledModel(llmConfig.model, installed, DEFAULT_LLM_CONFIG.model);
+      if (fallback) setLlmConfig((prev) => ({ ...prev, model: fallback }));
       setConnectionStatus('connected');
     } catch {
       // Silently handle disconnected state to prevent UI error overlays

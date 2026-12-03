@@ -61,7 +61,8 @@ export interface AgencyAgent {
 export interface AgentRun {
   id: string;
   agentId: string;
-  status: 'deploying' | 'running' | 'completed' | 'error';
+  status: 'deploying' | 'running' | 'completed' | 'error' | 'cancelled';
+  stopReason?: 'done' | 'step_cap' | 'timeout' | 'cancelled' | 'model_unsupported' | 'error';
   currentStep: string;
   logs: { timestamp: number; message: string; type: 'info' | 'action' | 'success' | 'error' }[];
   result?: string;
