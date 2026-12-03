@@ -15,7 +15,7 @@ import {
   Play,
   Plus,
   Search,
-  Share,
+  Download,
   Sparkles,
   Trash2,
   Upload,
@@ -45,7 +45,7 @@ export default function WorkspacePanel() {
     folders,
     formatCode,
     getGitState,
-    handlePushRepo,
+    exportProjectZip,
     initGitRepo,
     projects,
     renameFile,
@@ -421,11 +421,11 @@ export default function WorkspacePanel() {
                         Commit to Main
                       </button>
                       <button
-                        onClick={() => handlePushRepo(activeProjectId!)}
+                        onClick={() => void exportProjectZip(activeProjectId!)}
                         className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-2xl text-xs font-bold border border-slate-700 transition-all flex items-center justify-center gap-2"
                       >
-                        <Share size={14} />
-                        Push to Relay
+                        <Download size={14} aria-hidden="true" />
+                        Export as .zip
                       </button>
                     </div>
 
