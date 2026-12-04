@@ -2,7 +2,9 @@ import React, { memo } from 'react';
 import type { LucideIcon } from 'lucide-react';
 
 export const POPULAR_MODELS = [
-  { name: 'llama3:8b', size: '4.7GB', desc: 'Most popular general purpose model' },
+  { name: 'llama3.1:8b', size: '4.9GB', desc: 'General purpose; can call tools (agent runs)' },
+  { name: 'qwen2.5:7b', size: '4.7GB', desc: 'Strong at code; can call tools (agent runs)' },
+  { name: 'llama3:8b', size: '4.7GB', desc: 'General purpose; cannot call tools' },
   { name: 'phi3:mini', size: '2.3GB', desc: 'Powerful small model for faster inference' },
   { name: 'mistral:latest', size: '4.1GB', desc: 'Reliable and fast open source model' },
   { name: 'gemma2:9b', size: '5.5GB', desc: "Google's latest lightweight model" },

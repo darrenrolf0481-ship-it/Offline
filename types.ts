@@ -3,6 +3,8 @@ export interface Note {
   title: string;
   content: string;
   updatedAt: number;
+  /** Shared with agents' Knowledge Base tools. Off unless the user turns it on. */
+  agentVisible?: boolean;
 }
 
 export interface VFile {
@@ -59,7 +61,8 @@ export interface AgencyAgent {
 export interface AgentRun {
   id: string;
   agentId: string;
-  status: 'deploying' | 'running' | 'completed' | 'error';
+  status: 'deploying' | 'running' | 'completed' | 'error' | 'cancelled';
+  stopReason?: 'done' | 'step_cap' | 'timeout' | 'cancelled' | 'model_unsupported' | 'error';
   currentStep: string;
   logs: { timestamp: number; message: string; type: 'info' | 'action' | 'success' | 'error' }[];
   result?: string;
