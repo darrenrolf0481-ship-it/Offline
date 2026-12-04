@@ -1,17 +1,31 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Activity, Bot, Cpu, Download, Plus, Share, ShieldCheck, Trash2, Zap } from 'lucide-react';
+import {
+  Activity,
+  Bot,
+  Cpu,
+  Download,
+  Plus,
+  Share,
+  ShieldCheck,
+  Trash2,
+  X,
+  Zap,
+} from 'lucide-react';
 import { useAgents } from '../../state/agents-store';
 
 export default function AgentsPanel() {
   const {
     agentRuns,
     agents,
+    agentsNotice,
     bridgeAgents,
+    cancelAgentRun,
     createAgent,
     deleteAgent,
     fetchAgencyAgents,
     runAgent,
+    setAgentsNotice,
     updateAgent,
   } = useAgents();
   return (
@@ -42,6 +56,22 @@ export default function AgentsPanel() {
           </button>
         </div>
       </div>
+
+      {agentsNotice && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-sm text-red-200"
+        >
+          <p>{agentsNotice}</p>
+          <button
+            onClick={() => setAgentsNotice(null)}
+            aria-label="Dismiss message"
+            className="shrink-0 rounded p-1 text-red-300 hover:text-white"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Agent Config Column */}
@@ -117,7 +147,7 @@ export default function AgentsPanel() {
                   className="flex-1 py-3 bg-slate-800 hover:bg-teal-600 text-slate-400 hover:text-white rounded-2xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 min-w-[120px]"
                 >
                   <Share size={14} />
-                  Swarm Bridge
+                  Bridge (simulated)
                 </button>
               </div>
             </div>
@@ -153,26 +183,36 @@ export default function AgentsPanel() {
                         className={`w-2 h-2 rounded-full ${run.status === 'running' ? 'bg-blue-500 animate-pulse' : run.status === 'completed' ? 'bg-teal-500' : run.status === 'error' ? 'bg-rose-500' : 'bg-slate-600'}`}
                       />
                       <span className="text-xs font-bold font-mono text-slate-400">
-                        RUN_ID: {run.id}
+                        RUN {run.id.slice(0, 8)}
                       </span>
                       <span className="text-xs font-medium text-slate-600">—</span>
                       <span className="text-xs font-bold text-blue-400">
                         {agent?.name || 'Unknown Agent'}
                       </span>
                     </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider ${
-                        run.status === 'running'
-                          ? 'bg-blue-500/20 text-blue-400'
-                          : run.status === 'completed'
-                            ? 'bg-teal-500/20 text-teal-400'
-                            : run.status === 'error'
-                              ? 'bg-rose-500/20 text-rose-400'
-                              : 'bg-slate-800 text-slate-500'
-                      }`}
-                    >
-                      {run.status}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {run.status === 'running' && (
+                        <button
+                          onClick={() => cancelAgentRun(run.id)}
+                          className="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300 hover:bg-rose-600 hover:text-white transition-colors"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider ${
+                          run.status === 'running'
+                            ? 'bg-blue-500/20 text-blue-400'
+                            : run.status === 'completed'
+                              ? 'bg-teal-500/20 text-teal-400'
+                              : run.status === 'error'
+                                ? 'bg-rose-500/20 text-rose-400'
+                                : 'bg-slate-800 text-slate-500'
+                        }`}
+                      >
+                        {run.status}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="p-6 flex flex-col lg:flex-row gap-6">
@@ -224,10 +264,10 @@ export default function AgentsPanel() {
                           <div className="flex items-center gap-2 mb-2">
                             <ShieldCheck size={14} className="text-teal-400" />
                             <span className="text-[10px] font-bold text-teal-400 uppercase tracking-widest">
-                              Protocol Result
+                              Final Answer
                             </span>
                           </div>
-                          <p className="text-xs text-teal-500/80 font-medium leading-relaxed">
+                          <p className="text-xs text-teal-500/80 font-medium leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto custom-scrollbar">
                             {run.result}
                           </p>
                         </motion.div>

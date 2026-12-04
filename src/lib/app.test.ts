@@ -12,6 +12,18 @@ const tools: HubTool[] = [
   { name: 'shell', handler: async () => ({ executed: true }) },
   { name: 'npm', handler: async () => ({ executed: true }) },
   { name: 'run_tests', handler: async () => ({ executed: true }) },
+  {
+    name: 'read_log_file',
+    handler: async () => ({
+      content: [{ type: 'text', text: JSON.stringify({ success: false, error: 'ENOENT' }) }],
+    }),
+  },
+  {
+    name: 'rag_status',
+    handler: async () => {
+      throw new Error('index corrupt');
+    },
+  },
 ];
 
 let server: Server;
@@ -141,6 +153,28 @@ describe('createHubApp', () => {
     expect(body.data.received).toEqual({ action: 'list', path: '.' });
   });
 
+  it('answers 422 with the message when a tool reports a failure', async () => {
+    const res = await post(
+      '/query_project',
+      { tool_name: 'read_log_file', tool_params_json: { logPath: 'app.log' } },
+      { token: TOKEN }
+    );
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { status: string; data: string };
+    expect(body).toMatchObject({ status: 'error', data: 'ENOENT' });
+  });
+
+  it('answers 500 when a tool throws', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await post('/query_project', { tool_name: 'rag_status' }, { token: TOKEN });
+      expect(res.status).toBe(500);
+      expect(await res.json()).toMatchObject({ status: 'error', data: 'index corrupt' });
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
   it('rejects malformed params before dispatch', async () => {
     const res = await post(
       '/query_project',
@@ -203,6 +237,30 @@ describe('createHubApp', () => {
       expect(registered).toEqual([]);
     } finally {
       await new Promise<void>((resolve) => ghServer.close(() => resolve()));
+    }
+  });
+
+  it('answers 404 when the agency agents folder is missing', async () => {
+    const app = createHubApp({
+      hubToken: TOKEN,
+      allowedOrigins: ['http://allowed.example'],
+      ollamaTarget: 'http://127.0.0.1:9',
+      tools,
+      pathRoots: { workspace: process.cwd() },
+      agencyAgentsDir: '/nonexistent/agency-agents-repo',
+    });
+    const missing = await new Promise<Server>((resolve) => {
+      const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+    });
+    try {
+      const { port } = missing.address() as AddressInfo;
+      const res = await fetch(`http://127.0.0.1:${port}/api/agency-agents`, {
+        headers: { 'X-Hub-Token': TOKEN },
+      });
+      expect(res.status).toBe(404);
+      expect(await res.json()).toMatchObject({ status: 'error' });
+    } finally {
+      await new Promise<void>((resolve) => missing.close(() => resolve()));
     }
   });
 

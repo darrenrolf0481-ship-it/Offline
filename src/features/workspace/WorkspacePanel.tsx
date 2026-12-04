@@ -15,13 +15,14 @@ import {
   Play,
   Plus,
   Search,
-  Share,
+  Download,
   Sparkles,
   Trash2,
   Upload,
   Wand2,
   X,
 } from 'lucide-react';
+import { shortCommitId } from '../../../lib/git-history';
 import { useSandbox } from '../../state/sandbox-store';
 import { useHubUi } from '../../state/ui-store';
 import { useWorkspace } from '../../state/workspace-store';
@@ -45,7 +46,7 @@ export default function WorkspacePanel() {
     folders,
     formatCode,
     getGitState,
-    handlePushRepo,
+    exportProjectZip,
     initGitRepo,
     projects,
     renameFile,
@@ -421,11 +422,11 @@ export default function WorkspacePanel() {
                         Commit to Main
                       </button>
                       <button
-                        onClick={() => handlePushRepo(activeProjectId!)}
+                        onClick={() => void exportProjectZip(activeProjectId!)}
                         className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-2xl text-xs font-bold border border-slate-700 transition-all flex items-center justify-center gap-2"
                       >
-                        <Share size={14} />
-                        Push to Relay
+                        <Download size={14} aria-hidden="true" />
+                        Export as .zip
                       </button>
                     </div>
 
@@ -443,7 +444,7 @@ export default function WorkspacePanel() {
                             <p className="text-xs text-slate-300 font-medium">{commit.message}</p>
                             <div className="flex items-center justify-between mt-1">
                               <span className="text-[10px] text-slate-600 font-mono italic">
-                                #{commit.id}
+                                #{shortCommitId(commit.id)}
                               </span>
                               <span className="text-[10px] text-slate-600">
                                 {new Date(commit.timestamp).toLocaleTimeString()}

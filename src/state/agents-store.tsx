@@ -1,22 +1,50 @@
-import React, { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import type { AgencyAgent, Agent, AgentRun } from '../../types';
+import {
+  describeHubResult,
+  readSharedNote,
+  searchSharedNotes,
+  toolsForLabels,
+  type AgentToolSpec,
+} from '../../lib/agent-capabilities';
+import { describeRunEvent, runAgentLoop, type ToolOutcome } from '../../lib/agent-run';
 import { hubFetch } from '../../lib/hub';
 import { newId } from '../../lib/id';
+import { isRemoteModel, streamChatTurn } from '../../lib/llm';
+import { executeSandboxCode } from '../lib/sandbox';
 import { usePersistedState } from '../../lib/storage';
+import { useLlm } from './llm-store';
+import { useNotes } from './notes-store';
 import { useSentinel } from './sentinel-store';
 import { useStableActions } from './use-stable-actions';
 import { useHubUi } from './ui-store';
 
+/** Persisted run history: runs and log lines are capped so `hub_agent_runs` stays small. */
+const MAX_RUNS = 50;
+const MAX_LOG_LINES = 200;
+
 /** Agent definitions, their live runs, and the agency-agent importer. */
 function useAgentsState() {
   const { setActiveTab } = useHubUi();
+  const { getOllama, llmConfig } = useLlm();
+  const { notes } = useNotes();
   const { grantReward } = useSentinel();
 
   const [agents, setAgents] = usePersistedState<Agent[]>('hub_agents', []);
   const [agentRuns, setAgentRuns] = usePersistedState<AgentRun[]>('hub_agent_runs', []);
   const [availableAgencyAgents, setAvailableAgencyAgents] = useState<AgencyAgent[]>([]);
   const [isAgencyImportModalOpen, setIsAgencyImportModalOpen] = useState(false);
+  /** A failure the Agents panel shows inline (instead of the console or `alert()`). */
+  const [agentsNotice, setAgentsNotice] = useState<string | null>(null);
 
   const createAgent = () => {
     const newAgent: Agent = {
@@ -37,13 +65,22 @@ function useAgentsState() {
   const fetchAgencyAgents = async () => {
     try {
       const res = await hubFetch('/api/agency-agents');
-      const json = await res.json();
-      if (json.status === 'success') {
-        setAvailableAgencyAgents(json.agents);
-        setIsAgencyImportModalOpen(true);
+      const json = (await res.json().catch(() => ({}))) as {
+        status?: string;
+        agents?: AgencyAgent[];
+        message?: string;
+      };
+      if (!res.ok || json.status !== 'success' || !Array.isArray(json.agents)) {
+        setAgentsNotice(
+          `Could not load agency agents: ${json.message || res.statusText || `HTTP ${res.status}`}`
+        );
+        return;
       }
-    } catch (e) {
-      console.error(e);
+      setAgentsNotice(null);
+      setAvailableAgencyAgents(json.agents);
+      setIsAgencyImportModalOpen(true);
+    } catch {
+      setAgentsNotice('Could not load agency agents: the hub is not reachable.');
     }
   };
 
@@ -73,81 +110,149 @@ function useAgentsState() {
     setAgentRuns((prev) => prev.filter((r) => r.agentId !== id));
   };
 
+  // Latest shared notes for the Knowledge Base tools, read at call time during a run.
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+  const runControllers = useRef(new Map<string, AbortController>());
+
+  const executeAgentTool = async (
+    agentName: string,
+    spec: AgentToolSpec,
+    args: Record<string, unknown>,
+    signal: AbortSignal
+  ): Promise<ToolOutcome> => {
+    const target = spec.target;
+    if (target.kind === 'local') {
+      if (target.local === 'search_notes') {
+        return { ok: true, output: searchSharedNotes(notesRef.current, String(args.query)) };
+      }
+      if (target.local === 'read_note') {
+        const note = readSharedNote(notesRef.current, String(args.id));
+        return note === null
+          ? { ok: false, output: `No shared note with id '${String(args.id)}'.` }
+          : { ok: true, output: note };
+      }
+      const lines = await executeSandboxCode(String(args.code));
+      const failed = lines.some((line) => line.startsWith('RUNTIME ERROR'));
+      return { ok: !failed, output: lines.join('\n') || '(no output)' };
+    }
+
+    const response = await hubFetch('/query_project', {
+      method: 'POST',
+      body: JSON.stringify({
+        project_name: agentName,
+        tool_name: target.tool,
+        tool_params_json: target.params(args),
+      }),
+      signal,
+    });
+    const body: unknown = await response.json().catch(() => null);
+    return describeHubResult(response.ok, body);
+  };
+
+  // A run persisted as 'running' with no live controller was cut off by a reload.
+  useEffect(() => {
+    if (!agentRuns.some((r) => r.status === 'running' && !runControllers.current.has(r.id))) {
+      return;
+    }
+    setAgentRuns((prev) =>
+      prev.map((r) =>
+        r.status === 'running' && !runControllers.current.has(r.id)
+          ? {
+              ...r,
+              status: 'cancelled',
+              stopReason: 'cancelled',
+              logs: [
+                ...r.logs,
+                { timestamp: Date.now(), message: 'Interrupted by a page reload.', type: 'info' },
+              ],
+            }
+          : r
+      )
+    );
+  }, [agentRuns, setAgentRuns]);
+
+  const cancelAgentRun = (runId: string) => {
+    runControllers.current.get(runId)?.abort();
+  };
+
   const runAgent = async (agentId: string) => {
     const agent = agents.find((a) => a.id === agentId);
     if (!agent) return;
+    if (agentRuns.some((r) => r.agentId === agentId && runControllers.current.has(r.id))) {
+      setAgentsNotice(`${agent.name} is already running. Cancel that run first.`);
+      return;
+    }
 
+    if (isRemoteModel(llmConfig.model)) {
+      // Runs send shared notes and file contents to the model: keep them on this machine.
+      setAgentsNotice(
+        `${llmConfig.model} runs on a remote host, so agent runs would send your files off this machine. Pick a local model in System Config.`
+      );
+      return;
+    }
+
+    const specs = toolsForLabels(agent.tools);
     const runId = newId();
     const newRun: AgentRun = {
       id: runId,
       agentId,
-      status: 'deploying',
-      currentStep: 'Initializing Local Environment...',
+      status: 'running',
+      currentStep: 'Starting',
       logs: [
         {
           timestamp: Date.now(),
-          message: `Agent '${agent.name}' deployment sequence initiated.`,
+          message: `Run started on ${llmConfig.model}. Tools: ${specs.map((t) => t.name).join(', ') || 'none'}.`,
           type: 'info',
         },
       ],
       startedAt: Date.now(),
     };
+    const controller = new AbortController();
+    runControllers.current.set(runId, controller);
+    setAgentRuns((prev) => [newRun, ...prev].slice(0, MAX_RUNS));
 
-    setAgentRuns((prev) => [newRun, ...prev]);
-
-    const addLog = (msg: string, type: 'info' | 'action' | 'success' | 'error') => {
-      setAgentRuns((prev) =>
-        prev.map((r) => {
-          if (r.id === runId) {
-            return {
-              ...r,
-              currentStep: msg,
-              logs: [...r.logs, { timestamp: Date.now(), message: msg, type }],
-            };
-          }
-          return r;
-        })
-      );
+    const patchRun = (patch: (run: AgentRun) => Partial<AgentRun>) => {
+      setAgentRuns((prev) => prev.map((r) => (r.id === runId ? { ...r, ...patch(r) } : r)));
+    };
+    const addLog = (message: string, type: AgentRun['logs'][number]['type']) => {
+      patchRun((r) => ({
+        currentStep: message,
+        logs: [...r.logs, { timestamp: Date.now(), message, type }].slice(-MAX_LOG_LINES),
+      }));
     };
 
-    const updateStatus = (status: AgentRun['status'], result?: string) => {
-      setAgentRuns((prev) => prev.map((r) => (r.id === runId ? { ...r, status, result } : r)));
-    };
+    const ollama = getOllama();
 
-    try {
-      addLog('Connecting to Serena MCP backend proxy...', 'action');
-      updateStatus('running');
+    const outcome = await runAgentLoop(agent, specs, {
+      chat: (messages, tools, signal) =>
+        streamChatTurn(
+          ollama,
+          { model: llmConfig.model, messages, ...(tools.length > 0 ? { tools } : {}) },
+          () => {},
+          signal
+        ),
+      executeTool: (spec, args, signal) => executeAgentTool(agent.name, spec, args, signal),
+      onEvent: (event) => {
+        const line = describeRunEvent(event);
+        if (line) addLog(line.message, line.type);
+      },
+      signal: controller.signal,
+    });
+    runControllers.current.delete(runId);
 
-      const response = await hubFetch('/query_project', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project_name: agent.name,
-          tool_name: 'filesystem',
-          tool_params_json: JSON.stringify({ action: 'list', path: '.' }),
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`MCP Proxy error: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      const stringifiedResponse = JSON.stringify(data.data || data);
-      const truncated =
-        stringifiedResponse.length > 300
-          ? stringifiedResponse.substring(0, 300) + '...'
-          : stringifiedResponse;
-      addLog(`Received response: ${truncated}`, 'success');
-
-      updateStatus('completed', `MCP Execution completed successfully.`);
+    const status: AgentRun['status'] =
+      outcome.stopReason === 'done'
+        ? 'completed'
+        : outcome.stopReason === 'cancelled'
+          ? 'cancelled'
+          : 'error';
+    if (outcome.error) addLog(outcome.error, 'error');
+    if (status === 'cancelled') addLog('Run cancelled.', 'info');
+    patchRun(() => ({ status, stopReason: outcome.stopReason, result: outcome.result }));
+    if (status === 'completed') {
+      addLog('Run completed.', 'success');
       grantReward(0.5);
-    } catch (err) {
-      addLog(
-        `Failed to execute protocol: ${err instanceof Error ? err.message : 'Unknown error'}`,
-        'error'
-      );
-      updateStatus('error');
     }
   };
 
@@ -158,7 +263,7 @@ function useAgentsState() {
     // Pick another agent to bridge with, or fail if none available
     const targetAgent = agents.find((a) => a.id !== sourceId);
     if (!targetAgent) {
-      alert('Need at least two agents to establish a bridge.');
+      setAgentsNotice('A bridge needs at least two agents. Deploy or import another one first.');
       return;
     }
 
@@ -171,7 +276,8 @@ function useAgentsState() {
       logs: [
         {
           timestamp: Date.now(),
-          message: `Establishing swarm bridge to target: [HIDDEN_SEQ]`,
+          message:
+            'Simulation only: no data is exchanged between agents. Establishing bridge to target: [HIDDEN_SEQ]',
           type: 'info',
         },
       ],
@@ -232,6 +338,7 @@ function useAgentsState() {
 
   const actions = useStableActions({
     bridgeAgents,
+    cancelAgentRun,
     createAgent,
     deleteAgent,
     fetchAgencyAgents,
@@ -239,6 +346,7 @@ function useAgentsState() {
     runAgent,
     setAgentRuns,
     setAgents,
+    setAgentsNotice,
     setAvailableAgencyAgents,
     setIsAgencyImportModalOpen,
     updateAgent,
@@ -248,11 +356,12 @@ function useAgentsState() {
     () => ({
       agents,
       agentRuns,
+      agentsNotice,
       availableAgencyAgents,
       isAgencyImportModalOpen,
       ...actions,
     }),
-    [agents, agentRuns, availableAgencyAgents, isAgencyImportModalOpen, actions]
+    [agents, agentRuns, agentsNotice, availableAgencyAgents, isAgencyImportModalOpen, actions]
   );
 }
 

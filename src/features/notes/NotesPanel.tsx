@@ -83,6 +83,20 @@ export default function NotesPanel() {
               aria-label="Entry content"
               className="flex-1 bg-transparent resize-none focus:outline-none text-slate-400 leading-relaxed text-base lg:text-lg"
             />
+            <label className="mt-4 flex items-center gap-3 text-xs text-slate-400 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={!!selectedNote.agentVisible}
+                onChange={(e) => updateNote(selectedNote.id, { agentVisible: e.target.checked })}
+                className="h-4 w-4 accent-teal-500"
+              />
+              <span>
+                Share with agents
+                <span className="block text-[10px] text-slate-600">
+                  Agents with Knowledge Base access can search and read this note.
+                </span>
+              </span>
+            </label>
             <div className="mt-4 pt-4 border-t border-slate-800/50 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2 text-[10px] text-slate-500 font-mono uppercase tracking-widest">
               <span>Node ID: {selectedNote.id}</span>
               <span>Last Synced: {new Date(selectedNote.updatedAt).toLocaleTimeString()}</span>

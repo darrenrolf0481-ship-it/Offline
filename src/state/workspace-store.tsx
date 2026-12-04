@@ -9,14 +9,15 @@ import React, {
 } from 'react';
 
 import type { GitCommit, GitState, Project, Task, VFile, VFolder } from '../../types';
+import { addCommit } from '../../lib/git-history';
 import { newId } from '../../lib/id';
+import { projectZipEntries, projectZipName } from '../../lib/project-export';
 import { streamChat } from '../../lib/llm';
 import { usePersistedState } from '../../lib/storage';
 import { useChat } from './chat-store';
 import { useLlm } from './llm-store';
 import { useSentinel } from './sentinel-store';
 import { useStableActions } from './use-stable-actions';
-import { useTimers } from './use-timers';
 import { useHubUi } from './ui-store';
 
 function getLanguageFromExtension(filename: string): string {
@@ -48,7 +49,6 @@ function useWorkspaceState() {
   const { getOllama, llmConfig } = useLlm();
   const { setChatHistory, setIsTyping } = useChat();
   const { grantReward, triggerPainSignal } = useSentinel();
-  const { scheduleTimer } = useTimers();
 
   const [projects, setProjects] = usePersistedState<Project[]>('hub_projects', []);
   const [files, setFiles] = usePersistedState<VFile[]>('hub_files', []);
@@ -427,7 +427,7 @@ function useWorkspaceState() {
         if (gs.projectId === projectId) {
           return {
             ...gs,
-            commits: [newCommit, ...gs.commits],
+            commits: addCommit(gs.commits, newCommit),
             stagedFiles: [],
           };
         }
@@ -438,28 +438,24 @@ function useWorkspaceState() {
     grantReward(0.2); // Success reward
   };
 
-  const handlePushRepo = async (projectId: string) => {
-    const state = getGitState(projectId);
-    if (!state.isInitialized || state.commits.length === 0) return;
+  /** Download the project's current files as a zip — a real, local alternative to "push". */
+  const exportProjectZip = async (projectId: string) => {
+    const entries = projectZipEntries(projectId, files, folders);
+    if (entries.length === 0) return;
+    const { default: JSZip } = await import('jszip');
+    const zip = new JSZip();
+    for (const entry of entries) zip.file(entry.path, entry.content);
+    const blob = await zip.generateAsync({ type: 'blob' });
 
-    setIsTyping(true);
-    setActiveTab('assistant');
-    setChatHistory((prev) => [
-      ...prev,
-      { role: 'user', text: `Sentinel, push branch 'main' to local relay.` },
-    ]);
-
-    scheduleTimer(() => {
-      setChatHistory((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          text: `PROTOCOL_SECURE: Repository '${projects.find((p) => p.id === projectId)?.name}' successfully replicated to encrypted vault at 127.0.0.1:GIT_HUB. Delta: ${state.commits.length} commits.`,
-        },
-      ]);
-      setIsTyping(false);
-      grantReward(0.3);
-    }, 1500);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = projectZipName(projects.find((p) => p.id === projectId)?.name);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // Revoke after the click has been handled, or some browsers cancel the download.
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
   // --- Task Management ---
@@ -499,7 +495,7 @@ function useWorkspaceState() {
     deleteTask,
     formatCode,
     getGitState,
-    handlePushRepo,
+    exportProjectZip,
     handleWorkspaceFileUpload,
     handleZipUpload,
     initGitRepo,

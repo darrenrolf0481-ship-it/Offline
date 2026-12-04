@@ -16,6 +16,7 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import { isAllowedHost } from './host-check';
 import { isToolExposed, parseToolParams, validateToolParams } from './tool-policy';
 import { checkToolAccess, type PathRoots } from './tool-paths';
+import { toolResultError } from './tool-result';
 
 /**
  * Structural shape of a dispatchable tool. Params are validated against the tool's
@@ -46,6 +47,8 @@ export interface HubAppOptions {
   githubTools?: GithubToolSource;
   /** Directories that tool path parameters must stay inside (see `lib/tool-paths.ts`). */
   pathRoots: PathRoots;
+  /** Where the vendored agency agents live. Defaults to `<cwd>/agency-agents-repo`. */
+  agencyAgentsDir?: string;
 }
 
 const AGENCY_AGENTS_DIR = 'agency-agents-repo';
@@ -68,6 +71,7 @@ export function createHubApp({
   tools,
   githubTools,
   pathRoots,
+  agencyAgentsDir = path.join(process.cwd(), AGENCY_AGENTS_DIR),
 }: HubAppOptions): express.Express {
   const app = express();
   app.disable('x-powered-by');
@@ -181,9 +185,11 @@ export function createHubApp({
         return res.json({ status: 'success', agents: agencyAgentsCache });
       }
 
-      const repoPath = path.join(process.cwd(), AGENCY_AGENTS_DIR);
+      const repoPath = agencyAgentsDir;
       if (!fs.existsSync(repoPath)) {
-        return res.json({ status: 'error', message: 'Repository not found' });
+        return res
+          .status(404)
+          .json({ status: 'error', message: 'The agency agents folder is missing on the hub.' });
       }
 
       const agents: unknown[] = [];
@@ -306,10 +312,18 @@ export function createHubApp({
 
       const result = await toolToRun.handler(access.value);
 
+      // Most tools report failure in their result instead of throwing.
+      const reported = toolResultError(result);
+      if (reported !== null) {
+        return res.status(422).json({ status: 'error', data: reported, result });
+      }
+
       res.json({ status: 'success', mocked: false, data: result });
     } catch (err) {
       console.error('Tool execution failed:', err);
-      res.json({ status: 'error', data: (err as Error).message || 'Unknown tool execution error' });
+      res
+        .status(500)
+        .json({ status: 'error', data: (err as Error).message || 'Unknown tool execution error' });
     }
   });
 
